@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function NotFound(){return <main className="grid min-h-screen place-items-center p-6 text-center"><div><p className="text-6xl font-black text-blue-500">404</p><h1 className="mt-3 text-2xl font-bold">This page went exploring.</h1><p className="mt-2 pm-muted">The page you requested could not be found.</p><Link className="pm-button mt-6" href="/">Back to PixelMart</Link></div></main>}

@@ -1,0 +1,6 @@
+import { SiteHeader } from "@/components/site-header";
+import { Search } from "lucide-react";
+export default async function ExplorePage({ searchParams }: { searchParams: Promise<{q?:string;category?:string}> }) {
+  const params = await searchParams;
+  return <><SiteHeader/><main className="container-pm min-h-[75vh] py-14"><p className="text-xs font-bold uppercase tracking-[.2em] text-blue-500">Marketplace</p><h1 className="mt-2 text-4xl font-black">Explore products</h1><p className="mt-3 pm-muted">Discover digital assets made by independent creators.</p><form className="pm-card mt-8 flex max-w-2xl items-center gap-3 p-2"><Search className="ml-2 pm-muted"/><input name="q" defaultValue={params.q} placeholder="Search products..." className="flex-1 bg-transparent p-3 outline-none"/><button className="pm-button">Search</button></form><div className="mt-8 rounded-2xl border p-8 text-center" style={{borderColor:"var(--border)",background:"var(--surface)"}}><h2 className="text-xl font-bold">Your marketplace API is ready to connect</h2><p className="mx-auto mt-2 max-w-lg text-sm pm-muted">Search query: {params.q || "None"} · Category: {params.category || "All"}. Product listing, filters and server-side pagination are scaffolded in the API plan and need their full implementation.</p></div></main></>;
+}
