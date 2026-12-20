@@ -52,6 +52,10 @@ const menus = {
 
   Admin: [
     {
+      label: "Order Management",
+      href: "/dashboard/admin/orders",
+    },
+    {
       label: "User Management",
       href: "/dashboard/admin/users",
     },
