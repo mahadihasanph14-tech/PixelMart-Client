@@ -23,6 +23,31 @@ const menus = {
     { name: "Add Product", href: "/dashboard/seller/products/new" },
     { name: "Orders", href: "/dashboard/seller/orders" },
     { name: "My Profile", href: "/dashboard/seller/profile" },
+    { label: "Overview", href: "/dashboard/seller" },
+    {
+      label: "My Products",
+      href: "/dashboard/seller/products",
+    },
+    {
+      label: "Add Product",
+      href: "/dashboard/seller/products/new",
+    },
+    {
+      label: "Orders",
+      href: "/dashboard/seller/orders",
+    },
+    {
+      label: "Sales",
+      href: "/dashboard/seller/sales",
+    },
+    {
+      label: "Earnings",
+      href: "/dashboard/seller/earnings",
+    },
+    {
+      label: "My Profile",
+      href: "/dashboard/seller/profile",
+    },
   ],
 
   Admin: [
@@ -44,11 +69,9 @@ export default function DashboardLayout({
 
   const { data, isPending } = authClient.useSession();
 
-  const role =
-    (data?.user as { role?: string } | undefined)?.role || "Buyer";
+  const role = (data?.user as { role?: string } | undefined)?.role || "Buyer";
 
-  const userMenus =
-    menus[role as keyof typeof menus] || menus.Buyer;
+  const userMenus = menus[role as keyof typeof menus] || menus.Buyer;
 
   useEffect(() => {
     if (!isPending && !data?.user) {
@@ -72,13 +95,9 @@ export default function DashboardLayout({
         </Link>
 
         <div className="mt-8 rounded-xl bg-blue-50 p-4 dark:bg-blue-950/30">
-          <p className="font-bold">
-            {data.user.name}
-          </p>
+          <p className="font-bold">{data.user.name}</p>
 
-          <p className="mt-1 text-xs font-semibold text-blue-600">
-            {role}
-          </p>
+          <p className="mt-1 text-xs font-semibold text-blue-600">{role}</p>
         </div>
 
         <nav className="mt-7 flex flex-wrap gap-2 md:flex-col">
@@ -116,9 +135,7 @@ export default function DashboardLayout({
         </button>
       </aside>
 
-      <main className="min-w-0 flex-1 p-5 md:p-8">
-        {children}
-      </main>
+      <main className="min-w-0 flex-1 p-5 md:p-8">{children}</main>
     </div>
   );
 }
