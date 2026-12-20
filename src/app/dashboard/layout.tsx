@@ -56,6 +56,10 @@ const menus = {
       href: "/dashboard/admin/payments",
     },
     {
+      label: "Review Management",
+      href: "/dashboard/admin/reviews",
+    },
+    {
       label: "Order Management",
       href: "/dashboard/admin/orders",
     },
