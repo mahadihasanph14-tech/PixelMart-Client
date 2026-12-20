@@ -16,6 +16,8 @@ export type ProductPreview = {
   name: string;
   category: string;
   price: number;
+  averageRating?: number;
+  reviewCount?: number;
   rating?: number;
   sellerName?: string;
   badge?: string;
@@ -33,6 +35,11 @@ export function ProductCard({
   const [isCompared, setIsCompared] = useState(false);
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const [compareLoading, setCompareLoading] = useState(false);
+
+  const averageRating =
+    product.averageRating ?? product.rating ?? 0;
+
+  const reviewCount = product.reviewCount ?? 0;
 
   useEffect(() => {
     let active = true;
@@ -86,7 +93,7 @@ export function ProductCard({
           }
         }
       } catch {
-        // Product status is optional when user is logged out.
+        // Wishlist and comparison are optional.
       }
     }
 
@@ -210,7 +217,6 @@ export function ProductCard({
           </span>
         )}
 
-        {/* Wishlist Button */}
         <button
           type="button"
           onClick={toggleWishlist}
@@ -237,7 +243,6 @@ export function ProductCard({
           />
         </button>
 
-        {/* Compare Button */}
         <button
           type="button"
           onClick={toggleComparison}
@@ -252,7 +257,7 @@ export function ProductCard({
               ? "Remove from comparison"
               : "Add to comparison"
           }
-          className={`absolute left-15 top-3 grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-white/90 shadow-md transition hover:scale-110 disabled:opacity-50 ${
+          className={`absolute left-[3.75rem] top-3 grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-white/90 shadow-md transition hover:scale-110 disabled:opacity-50 ${
             isCompared ? "text-teal-600" : "text-gray-700"
           }`}
         >
@@ -272,15 +277,24 @@ export function ProductCard({
           {product.name}
         </h3>
 
-        <div className="mt-2 flex items-center justify-between text-xs pm-muted">
-          <span>{product.sellerName || "PixelMart Creator"}</span>
+        <div className="mt-2 flex items-center justify-between gap-2 text-xs pm-muted">
+          <span className="truncate">
+            {product.sellerName || "PixelMart Creator"}
+          </span>
 
-          <span className="inline-flex items-center gap-1">
+          <span className="inline-flex shrink-0 items-center gap-1">
             <Star
               size={13}
               className="fill-amber-400 text-amber-400"
             />
-            {product.rating ?? "New"}
+
+            {averageRating > 0
+              ? averageRating.toFixed(1)
+              : "New"}
+
+            {reviewCount > 0 && (
+              <span>({reviewCount})</span>
+            )}
           </span>
         </div>
 

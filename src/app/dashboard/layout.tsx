@@ -7,14 +7,16 @@ import { authClient } from "@/lib/auth-client";
 
 const menus = {
   Buyer: [
-    
-    { name: "Compare Products", href: "/dashboard/buyer/compare" },
     { name: "Overview", href: "/dashboard" },
     { name: "Explore Products", href: "/explore" },
     { name: "My Orders", href: "/dashboard/buyer/orders" },
+    { name: "My Reviews", href: "/dashboard/buyer/reviews" },
     { name: "Wishlist", href: "/dashboard/buyer/wishlist" },
+    { name: "Compare Products", href: "/dashboard/buyer/compare" },
+    { name: "My Downloads", href: "/dashboard/buyer/downloads" },
     { name: "My Profile", href: "/dashboard/buyer/profile" },
   ],
+
   Seller: [
     { name: "Overview", href: "/dashboard" },
     { name: "My Products", href: "/dashboard/seller/products" },
@@ -22,6 +24,7 @@ const menus = {
     { name: "Orders", href: "/dashboard/seller/orders" },
     { name: "My Profile", href: "/dashboard/seller/profile" },
   ],
+
   Admin: [
     { name: "Overview", href: "/dashboard" },
     { name: "All Products", href: "/dashboard/admin/products" },
@@ -44,7 +47,8 @@ export default function DashboardLayout({
   const role =
     (data?.user as { role?: string } | undefined)?.role || "Buyer";
 
-  const userMenus = menus[role as keyof typeof menus] || menus.Buyer;
+  const userMenus =
+    menus[role as keyof typeof menus] || menus.Buyer;
 
   useEffect(() => {
     if (!isPending && !data?.user) {
@@ -64,21 +68,25 @@ export default function DashboardLayout({
     <div className="min-h-screen bg-[var(--background)] md:flex">
       <aside className="w-full border-b border-gray-200 p-5 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
         <Link href="/" className="text-2xl font-black">
-          Pixel<span className="text-orange-500">Mart</span>
+          Pixel<span className="text-blue-500">Mart</span>
         </Link>
 
-        <div className="mt-8 rounded-xl bg-orange-50 p-4">
-          <p className="font-bold text-gray-900">
+        <div className="mt-8 rounded-xl bg-blue-50 p-4 dark:bg-blue-950/30">
+          <p className="font-bold">
             {data.user.name}
           </p>
-          <p className="mt-1 text-xs font-semibold text-orange-600">
+
+          <p className="mt-1 text-xs font-semibold text-blue-600">
             {role}
           </p>
         </div>
 
         <nav className="mt-7 flex flex-wrap gap-2 md:flex-col">
           {userMenus.map((item) => {
-            const active = pathname === item.href;
+            const active =
+              pathname === item.href ||
+              (item.href !== "/dashboard" &&
+                pathname.startsWith(`${item.href}/`));
 
             return (
               <Link
@@ -86,8 +94,8 @@ export default function DashboardLayout({
                 href={item.href}
                 className={`rounded-lg px-4 py-3 text-sm font-semibold transition ${
                   active
-                    ? "bg-orange-500 text-white"
-                    : "pm-muted hover:bg-orange-50 hover:text-orange-600"
+                    ? "bg-blue-600 text-white"
+                    : "pm-muted hover:bg-blue-50 hover:text-blue-600"
                 }`}
               >
                 {item.name}

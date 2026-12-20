@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { UploadCloud, File, X } from "lucide-react";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -22,6 +23,7 @@ export default function AddProductPage() {
   const router = useRouter();
 
   const [form, setForm] = useState(initialForm);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
 
   function handleChange(
@@ -35,6 +37,20 @@ export default function AddProductPage() {
     });
   }
 
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    if (file.size > 100 * 1024 * 1024) {
+      toast.error("Maximum file size is 100 MB.");
+      e.target.value = "";
+      return;
+    }
+
+    setSelectedFile(file);
+  }
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
@@ -45,17 +61,25 @@ export default function AddProductPage() {
       return;
     }
 
+    if (!selectedFile) {
+      toast.error("Please select your digital product file.");
+      return;
+    }
+
     setLoading(true);
 
     try {
-      // Get JWT from Better Auth
       const { data, error } = await authClient.token();
 
       if (error || !data?.token) {
-        toast.error("Authentication failed. Please login again.");
-        return;
+        throw new Error("Authentication failed. Please login again.");
       }
 
+      const headers = {
+        Authorization: `Bearer ${data.token}`,
+      };
+
+      // Step 1: Create Product
       const productData = {
         name: form.name.trim(),
         description: form.description.trim(),
@@ -69,39 +93,68 @@ export default function AddProductPage() {
           .filter(Boolean),
       };
 
-      const response = await fetch(`${API_URL}/api/products`, {
+      const productResponse = await fetch(`${API_URL}/api/products`, {
         method: "POST",
         headers: {
+          ...headers,
           "Content-Type": "application/json",
-          Authorization: `Bearer ${data.token}`,
         },
         body: JSON.stringify(productData),
       });
 
-      const result = await response.json();
+      const productResult = await productResponse.json();
 
-      if (!response.ok || !result.success) {
+      if (!productResponse.ok || !productResult.success) {
         throw new Error(
-          result.message || "Failed to submit product"
+          productResult.message || "Product creation failed."
+        );
+      }
+
+      const productId = productResult.product?._id;
+
+      if (!productId) {
+        throw new Error("Product created but product ID was not returned.");
+      }
+
+      // Step 2: Upload Private Digital File
+      const uploadResponse = await fetch(
+        `${API_URL}/api/downloads/upload/${productId}`,
+        {
+          method: "POST",
+          headers: {
+            ...headers,
+            "Content-Type": "application/octet-stream",
+            "x-file-name": selectedFile.name,
+          },
+          body: selectedFile,
+        }
+      );
+
+      const uploadResult = await uploadResponse.json();
+
+      if (!uploadResponse.ok || !uploadResult.success) {
+        throw new Error(
+          uploadResult.message ||
+            "Product created, but digital file upload failed."
         );
       }
 
       toast.success(
-        "Product submitted successfully! Waiting for admin approval."
+        "Product and digital file submitted successfully!"
       );
 
       setForm(initialForm);
+      setSelectedFile(null);
 
-      setTimeout(() => {
-        router.push("/dashboard/seller/products");
-      }, 1200);
+      router.push("/dashboard/seller/products");
+      router.refresh();
     } catch (error) {
       console.error("Product submission error:", error);
 
       toast.error(
         error instanceof Error
           ? error.message
-          : "Something went wrong. Please try again."
+          : "Something went wrong."
       );
     } finally {
       setLoading(false);
@@ -109,15 +162,14 @@ export default function AddProductPage() {
   }
 
   const inputClass =
-    "w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:border-gray-700 dark:bg-gray-900 dark:focus:ring-orange-950";
+    "w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-gray-700 dark:bg-gray-900";
 
   return (
     <div className="max-w-3xl space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Add New Product</h1>
-
         <p className="mt-2 pm-muted">
-          Add a new product to your PixelMart store.
+          Add your digital product and upload its private download file.
         </p>
       </div>
 
@@ -129,7 +181,6 @@ export default function AddProductPage() {
           <label className="mb-2 block font-semibold">
             Product Name
           </label>
-
           <input
             name="name"
             value={form.name}
@@ -145,13 +196,12 @@ export default function AddProductPage() {
           <label className="mb-2 block font-semibold">
             Description
           </label>
-
           <textarea
             name="description"
             value={form.description}
             onChange={handleChange}
             className={inputClass}
-            placeholder="Describe your product"
+            placeholder="Describe your digital product"
             rows={4}
             required
           />
@@ -161,7 +211,6 @@ export default function AddProductPage() {
           <label className="mb-2 block font-semibold">
             Category
           </label>
-
           <select
             name="category"
             value={form.category}
@@ -183,7 +232,6 @@ export default function AddProductPage() {
             <label className="mb-2 block font-semibold">
               Price (USD)
             </label>
-
             <input
               name="price"
               type="number"
@@ -192,7 +240,6 @@ export default function AddProductPage() {
               value={form.price}
               onChange={handleChange}
               className={inputClass}
-              placeholder="Product price"
               required
             />
           </div>
@@ -201,7 +248,6 @@ export default function AddProductPage() {
             <label className="mb-2 block font-semibold">
               Stock
             </label>
-
             <input
               name="stock"
               type="number"
@@ -210,7 +256,6 @@ export default function AddProductPage() {
               value={form.stock}
               onChange={handleChange}
               className={inputClass}
-              placeholder="Available quantity"
               required
             />
           </div>
@@ -220,7 +265,6 @@ export default function AddProductPage() {
           <label className="mb-2 block font-semibold">
             Product Image URL
           </label>
-
           <input
             name="image"
             type="url"
@@ -235,29 +279,73 @@ export default function AddProductPage() {
           <label className="mb-2 block font-semibold">
             Tags
           </label>
-
           <input
             name="tags"
             value={form.tags}
             onChange={handleChange}
             className={inputClass}
-            placeholder="electronics, gadget, technology"
+            placeholder="design, template, digital"
+          />
+        </div>
+
+        {/* Private Digital File */}
+        <div className="rounded-xl border-2 border-dashed border-blue-300 bg-blue-50 p-6 dark:border-blue-900 dark:bg-blue-950/20">
+          <div className="flex items-center gap-3">
+            <UploadCloud className="text-blue-500" size={28} />
+            <div>
+              <h3 className="font-bold">Digital Product File</h3>
+              <p className="text-sm pm-muted">
+                Upload the file buyers will receive after payment.
+              </p>
+            </div>
+          </div>
+
+          <input
+            id="digital-file"
+            type="file"
+            onChange={handleFileChange}
+            className="mt-4 block w-full text-sm"
+            required
           />
 
-          <p className="mt-1 text-sm text-gray-500">
-            Separate multiple tags with commas.
+          {selectedFile && (
+            <div className="mt-4 flex items-center justify-between rounded-lg bg-white p-3 dark:bg-gray-900">
+              <div className="flex min-w-0 items-center gap-2">
+                <File size={20} className="shrink-0 text-blue-500" />
+                <span className="truncate text-sm font-medium">
+                  {selectedFile.name}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedFile(null);
+                  const input = document.getElementById(
+                    "digital-file"
+                  ) as HTMLInputElement | null;
+                  if (input) input.value = "";
+                }}
+                className="text-red-500"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          )}
+
+          <p className="mt-3 text-xs text-gray-500">
+            Maximum file size: 100 MB. Files are stored privately.
           </p>
         </div>
 
-        <div className="rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800 dark:border-orange-900 dark:bg-orange-950/30 dark:text-orange-300">
-          Your product will remain Pending until an Admin
-          approves it.
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-300">
+          Your product will remain Pending until an Admin approves it.
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-xl bg-orange-500 px-5 py-3 font-bold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full rounded-xl bg-blue-600 px-5 py-3 font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? "Submitting Product..." : "Submit Product"}
         </button>
