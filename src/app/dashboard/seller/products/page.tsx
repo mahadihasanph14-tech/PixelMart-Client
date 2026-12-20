@@ -9,6 +9,7 @@ import {
   Trash2,
   RefreshCw,
   Star,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
@@ -350,14 +351,26 @@ export default function SellerProductsPage() {
                     </td>
 
                     <td className="px-5 py-4">
-                      <button
-                        onClick={() => deleteProduct(product._id)}
-                        disabled={deletingId === product._id}
-                        title="Delete product"
-                        className="rounded-lg p-2 text-red-500 transition hover:bg-red-500/10 disabled:opacity-50"
-                      >
-                        <Trash2 size={18} />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/dashboard/seller/products/${product._id}/edit`}
+                          title="Edit product"
+                          className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-blue-500 transition hover:bg-blue-500/10"
+                          style={{ borderColor: "var(--border)" }}
+                        >
+                          <Pencil size={16} />
+                          <span>Edit</span>
+                        </Link>
+
+                        <button
+                          onClick={() => deleteProduct(product._id)}
+                          disabled={deletingId === product._id}
+                          title="Delete product"
+                          className="rounded-lg p-2 text-red-500 transition hover:bg-red-500/10 disabled:opacity-50"
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
