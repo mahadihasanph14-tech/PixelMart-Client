@@ -7,6 +7,8 @@ import { authClient } from "@/lib/auth-client";
 
 const menus = {
   Buyer: [
+    
+    { name: "Compare Products", href: "/dashboard/buyer/compare" },
     { name: "Overview", href: "/dashboard" },
     { name: "Explore Products", href: "/explore" },
     { name: "My Orders", href: "/dashboard/buyer/orders" },

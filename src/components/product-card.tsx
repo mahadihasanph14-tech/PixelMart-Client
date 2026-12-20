@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Star, Heart } from "lucide-react";
+import {
+  ArrowUpRight,
+  Star,
+  Heart,
+  GitCompareArrows,
+} from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 
@@ -19,44 +24,73 @@ export type ProductPreview = {
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-export function ProductCard({ product }: { product: ProductPreview }) {
+export function ProductCard({
+  product,
+}: {
+  product: ProductPreview;
+}) {
   const [isWishlisted, setIsWishlisted] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [isCompared, setIsCompared] = useState(false);
+  const [wishlistLoading, setWishlistLoading] = useState(false);
+  const [compareLoading, setCompareLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
 
-    async function checkWishlist() {
+    async function checkProductStatus() {
       try {
         const tokenResult = await authClient.token();
         const token = tokenResult.data?.token;
 
         if (!token) return;
 
-        const response = await fetch(`${API_URL}/api/wishlist`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          cache: "no-store",
-        });
+        const [wishlistResponse, compareResponse] =
+          await Promise.all([
+            fetch(`${API_URL}/api/wishlist`, {
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+              cache: "no-store",
+            }),
+            fetch(`${API_URL}/api/comparison`, {
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+              cache: "no-store",
+            }),
+          ]);
 
-        if (!response.ok) return;
+        if (wishlistResponse.ok) {
+          const result = await wishlistResponse.json();
 
-        const result = await response.json();
+          if (active && Array.isArray(result.products)) {
+            setIsWishlisted(
+              result.products.some(
+                (item: { _id: string }) =>
+                  item._id === product._id
+              )
+            );
+          }
+        }
 
-        if (active && Array.isArray(result.products)) {
-          setIsWishlisted(
-            result.products.some(
-              (item: { _id: string }) => item._id === product._id
-            )
-          );
+        if (compareResponse.ok) {
+          const result = await compareResponse.json();
+
+          if (active && Array.isArray(result.data)) {
+            setIsCompared(
+              result.data.some(
+                (item: { _id: string }) =>
+                  item._id === product._id
+              )
+            );
+          }
         }
       } catch {
-        // Wishlist status is optional when the user is not logged in.
+        // Product status is optional when user is logged out.
       }
     }
 
-    checkWishlist();
+    checkProductStatus();
 
     return () => {
       active = false;
@@ -64,10 +98,10 @@ export function ProductCard({ product }: { product: ProductPreview }) {
   }, [product._id]);
 
   const toggleWishlist = async () => {
-    if (loading) return;
+    if (wishlistLoading) return;
 
     try {
-      setLoading(true);
+      setWishlistLoading(true);
 
       const tokenResult = await authClient.token();
       const token = tokenResult.data?.token;
@@ -90,7 +124,9 @@ export function ProductCard({ product }: { product: ProductPreview }) {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.message || "Wishlist update failed.");
+        throw new Error(
+          result.message || "Wishlist update failed."
+        );
       }
 
       setIsWishlisted(!isWishlisted);
@@ -107,7 +143,57 @@ export function ProductCard({ product }: { product: ProductPreview }) {
           : "Something went wrong."
       );
     } finally {
-      setLoading(false);
+      setWishlistLoading(false);
+    }
+  };
+
+  const toggleComparison = async () => {
+    if (compareLoading) return;
+
+    try {
+      setCompareLoading(true);
+
+      const tokenResult = await authClient.token();
+      const token = tokenResult.data?.token;
+
+      if (!token) {
+        toast.error("Please login to compare products.");
+        return;
+      }
+
+      const response = await fetch(
+        `${API_URL}/api/comparison/${product._id}`,
+        {
+          method: isCompared ? "DELETE" : "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Comparison update failed."
+        );
+      }
+
+      setIsCompared(!isCompared);
+
+      toast.success(
+        isCompared
+          ? "Removed from comparison."
+          : "Added to comparison."
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong."
+      );
+    } finally {
+      setCompareLoading(false);
     }
   };
 
@@ -124,15 +210,20 @@ export function ProductCard({ product }: { product: ProductPreview }) {
           </span>
         )}
 
+        {/* Wishlist Button */}
         <button
           type="button"
           onClick={toggleWishlist}
-          disabled={loading}
+          disabled={wishlistLoading}
           aria-label={
-            isWishlisted ? "Remove from wishlist" : "Add to wishlist"
+            isWishlisted
+              ? "Remove from wishlist"
+              : "Add to wishlist"
           }
           title={
-            isWishlisted ? "Remove from wishlist" : "Add to wishlist"
+            isWishlisted
+              ? "Remove from wishlist"
+              : "Add to wishlist"
           }
           className="absolute left-3 top-3 grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-white/90 shadow-md transition hover:scale-110 disabled:opacity-50"
         >
@@ -143,6 +234,31 @@ export function ProductCard({ product }: { product: ProductPreview }) {
                 ? "fill-red-500 text-red-500"
                 : "text-gray-700"
             }
+          />
+        </button>
+
+        {/* Compare Button */}
+        <button
+          type="button"
+          onClick={toggleComparison}
+          disabled={compareLoading}
+          aria-label={
+            isCompared
+              ? "Remove from comparison"
+              : "Add to comparison"
+          }
+          title={
+            isCompared
+              ? "Remove from comparison"
+              : "Add to comparison"
+          }
+          className={`absolute left-15 top-3 grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-white/90 shadow-md transition hover:scale-110 disabled:opacity-50 ${
+            isCompared ? "text-teal-600" : "text-gray-700"
+          }`}
+        >
+          <GitCompareArrows
+            size={19}
+            className={isCompared ? "text-teal-600" : ""}
           />
         </button>
       </div>
