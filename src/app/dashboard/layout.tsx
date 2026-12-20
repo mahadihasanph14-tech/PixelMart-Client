@@ -48,10 +48,13 @@ const menus = {
       label: "My Profile",
       href: "/dashboard/seller/profile",
     },
-    
   ],
 
   Admin: [
+    {
+      label: "Seller Applications",
+      href: "/dashboard/admin/applications",
+    },
     { name: "Overview", href: "/dashboard" },
     { name: "All Products", href: "/dashboard/admin/products" },
     { name: "All Users", href: "/dashboard/admin/users" },
