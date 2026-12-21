@@ -29,9 +29,11 @@ const menus = {
   ],
 
   Admin: [
+    
     { name: "Overview", href: "/dashboard" },
     { name: "User Management", href: "/dashboard/admin/users" },
     { name: "Product Management", href: "/dashboard/admin/products" },
+    { name: "Categories Management", href: "/dashboard/admin/categories" },
     { name: "Order Management", href: "/dashboard/admin/orders" },
     { name: "Payment Management", href: "/dashboard/admin/payments" },
     { name: "Coupon Management", href: "/dashboard/admin/coupons" },
