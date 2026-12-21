@@ -7,6 +7,7 @@ import {
   Star,
   Heart,
   GitCompareArrows,
+  ShoppingCart,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
@@ -33,8 +34,10 @@ export function ProductCard({
 }) {
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isCompared, setIsCompared] = useState(false);
+
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const [compareLoading, setCompareLoading] = useState(false);
+  const [cartLoading, setCartLoading] = useState(false);
 
   const averageRating =
     product.averageRating ?? product.rating ?? 0;
@@ -204,6 +207,56 @@ export function ProductCard({
     }
   };
 
+  // Add product to shopping cart
+  const addToCart = async () => {
+    if (cartLoading) return;
+
+    try {
+      setCartLoading(true);
+
+      const tokenResult = await authClient.token();
+      const token = tokenResult.data?.token;
+
+      if (!token) {
+        toast.error("Please login to add products to cart.");
+        return;
+      }
+
+      const response = await fetch(
+        `${API_URL}/api/cart/items`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            productId: product._id,
+            quantity: 1,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Failed to add product to cart."
+        );
+      }
+
+      toast.success("Product added to cart successfully!");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong."
+      );
+    } finally {
+      setCartLoading(false);
+    }
+  };
+
   return (
     <article className="pm-card group overflow-hidden p-3 transition duration-300 hover:-translate-y-1 hover:shadow-xl">
       <div className="relative grid aspect-[16/10] place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-blue-500/20 via-cyan-400/10 to-indigo-500/30">
@@ -217,6 +270,7 @@ export function ProductCard({
           </span>
         )}
 
+        {/* Wishlist */}
         <button
           type="button"
           onClick={toggleWishlist}
@@ -243,6 +297,7 @@ export function ProductCard({
           />
         </button>
 
+        {/* Compare */}
         <button
           type="button"
           onClick={toggleComparison}
@@ -313,6 +368,18 @@ export function ProductCard({
             Explore <ArrowUpRight size={15} />
           </Link>
         </div>
+
+        {/* Add to Cart */}
+        <button
+          type="button"
+          onClick={addToCart}
+          disabled={cartLoading}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <ShoppingCart size={17} />
+
+          {cartLoading ? "Adding..." : "Add to Cart"}
+        </button>
       </div>
     </article>
   );
