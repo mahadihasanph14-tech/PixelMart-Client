@@ -22,67 +22,21 @@ const menus = {
     { name: "My Products", href: "/dashboard/seller/products" },
     { name: "Add Product", href: "/dashboard/seller/products/new" },
     { name: "Orders", href: "/dashboard/seller/orders" },
+    { name: "Sales", href: "/dashboard/seller/sales" },
+    { name: "Earnings", href: "/dashboard/seller/earnings" },
+    { name: "Customer Reviews", href: "/dashboard/seller/reviews" },
     { name: "My Profile", href: "/dashboard/seller/profile" },
-    { label: "Overview", href: "/dashboard/seller" },
-    {
-      label: "My Products",
-      href: "/dashboard/seller/products",
-    },
-    {
-      label: "Add Product",
-      href: "/dashboard/seller/products/new",
-    },
-    {
-      label: "Orders",
-      href: "/dashboard/seller/orders",
-    },
-    {
-      label: "Sales",
-      href: "/dashboard/seller/sales",
-    },
-    {
-      label: "Earnings",
-      href: "/dashboard/seller/earnings",
-    },
-    {
-      label: "My Profile",
-      href: "/dashboard/seller/profile",
-    },
   ],
 
   Admin: [
-    {
-      label: "Payment Management",
-      href: "/dashboard/admin/payments",
-    },
-    {
-      label: "Coupon Management",
-      href: "/dashboard/admin/coupons",
-    },
-    {
-      label: "Review Management",
-      href: "/dashboard/admin/reviews",
-    },
-    {
-      label: "Order Management",
-      href: "/dashboard/admin/orders",
-    },
-    {
-      label: "User Management",
-      href: "/dashboard/admin/users",
-    },
-    {
-      label: "Product Management",
-      href: "/dashboard/admin/products",
-    },
-    {
-      label: "Seller Applications",
-      href: "/dashboard/admin/applications",
-    },
     { name: "Overview", href: "/dashboard" },
-    { name: "All Products", href: "/dashboard/admin/products" },
-    { name: "All Users", href: "/dashboard/admin/users" },
-    { name: "All Orders", href: "/dashboard/admin/orders" },
+    { name: "User Management", href: "/dashboard/admin/users" },
+    { name: "Product Management", href: "/dashboard/admin/products" },
+    { name: "Order Management", href: "/dashboard/admin/orders" },
+    { name: "Payment Management", href: "/dashboard/admin/payments" },
+    { name: "Coupon Management", href: "/dashboard/admin/coupons" },
+    { name: "Review Management", href: "/dashboard/admin/reviews" },
+    { name: "Seller Applications", href: "/dashboard/admin/applications" },
     { name: "Analytics", href: "/dashboard/admin/analytics" },
   ],
 };
@@ -97,9 +51,11 @@ export default function DashboardLayout({
 
   const { data, isPending } = authClient.useSession();
 
-  const role = (data?.user as { role?: string } | undefined)?.role || "Buyer";
+  const role =
+    (data?.user as { role?: string } | undefined)?.role || "Buyer";
 
-  const userMenus = menus[role as keyof typeof menus] || menus.Buyer;
+  const userMenus =
+    menus[role as keyof typeof menus] || menus.Buyer;
 
   useEffect(() => {
     if (!isPending && !data?.user) {
@@ -125,7 +81,9 @@ export default function DashboardLayout({
         <div className="mt-8 rounded-xl bg-blue-50 p-4 dark:bg-blue-950/30">
           <p className="font-bold">{data.user.name}</p>
 
-          <p className="mt-1 text-xs font-semibold text-blue-600">{role}</p>
+          <p className="mt-1 text-xs font-semibold text-blue-600">
+            {role}
+          </p>
         </div>
 
         <nav className="mt-7 flex flex-wrap gap-2 md:flex-col">
@@ -163,7 +121,9 @@ export default function DashboardLayout({
         </button>
       </aside>
 
-      <main className="min-w-0 flex-1 p-5 md:p-8">{children}</main>
+      <main className="min-w-0 flex-1 p-5 md:p-8">
+        {children}
+      </main>
     </div>
   );
 }
