@@ -1,13 +1,26 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
-import { UploadCloud, File, X } from "lucide-react";
+import {
+  UploadCloud,
+  File,
+  X,
+  Loader2,
+  RefreshCw,
+} from "lucide-react";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+interface Category {
+  _id: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
+}
 
 const initialForm = {
   name: "",
@@ -23,8 +36,53 @@ export default function AddProductPage() {
   const router = useRouter();
 
   const [form, setForm] = useState(initialForm);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const loadCategories = useCallback(async () => {
+    try {
+      setCategoriesLoading(true);
+      setCategoriesError("");
+
+      const response = await fetch(`${API_URL}/api/categories`, {
+        cache: "no-store",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to load categories");
+      }
+
+      const activeCategories: Category[] = result.categories || [];
+
+      setCategories(activeCategories);
+
+      setForm((previous) => ({
+        ...previous,
+        category: activeCategories.some(
+          (category) => category.name === previous.category
+        )
+          ? previous.category
+          : "",
+      }));
+    } catch (error) {
+      setCategoriesError(
+        error instanceof Error
+          ? error.message
+          : "Failed to load categories"
+      );
+    } finally {
+      setCategoriesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCategories();
+  }, [loadCategories]);
 
   function handleChange(
     e: React.ChangeEvent<
@@ -55,6 +113,11 @@ export default function AddProductPage() {
     e.preventDefault();
 
     if (loading) return;
+
+    if (!form.category) {
+      toast.error("Please select an active category.");
+      return;
+    }
 
     if (Number(form.price) <= 0 || Number(form.stock) < 0) {
       toast.error("Please enter valid price and stock.");
@@ -207,24 +270,61 @@ export default function AddProductPage() {
           />
         </div>
 
+        {/* Dynamic Category Selection */}
         <div>
-          <label className="mb-2 block font-semibold">
-            Category
-          </label>
+          <div className="mb-2 flex items-center justify-between">
+            <label className="font-semibold">Category</label>
+
+            <button
+              type="button"
+              onClick={loadCategories}
+              disabled={categoriesLoading}
+              className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 disabled:opacity-50"
+            >
+              <RefreshCw
+                size={13}
+                className={categoriesLoading ? "animate-spin" : ""}
+              />
+              Refresh
+            </button>
+          </div>
+
           <select
             name="category"
             value={form.category}
             onChange={handleChange}
             className={inputClass}
             required
+            disabled={categoriesLoading || categories.length === 0}
           >
-            <option value="">Select category</option>
-            <option value="Electronics">Electronics</option>
-            <option value="Fashion">Fashion</option>
-            <option value="Home">Home & Living</option>
-            <option value="Books">Books</option>
-            <option value="Others">Others</option>
+            <option value="">
+              {categoriesLoading
+                ? "Loading categories..."
+                : categories.length === 0
+                  ? "No active categories available"
+                  : "Select category"}
+            </option>
+
+            {categories.map((category) => (
+              <option key={category._id} value={category.name}>
+                {category.name}
+              </option>
+            ))}
           </select>
+
+          {categoriesError && (
+            <p className="mt-2 text-sm text-red-500">
+              {categoriesError}
+            </p>
+          )}
+
+          {!categoriesLoading &&
+            !categoriesError &&
+            categories.length === 0 && (
+              <p className="mt-2 text-sm text-amber-600">
+                No active categories found. Please contact the Admin.
+              </p>
+            )}
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">
@@ -321,9 +421,11 @@ export default function AddProductPage() {
                 type="button"
                 onClick={() => {
                   setSelectedFile(null);
+
                   const input = document.getElementById(
                     "digital-file"
                   ) as HTMLInputElement | null;
+
                   if (input) input.value = "";
                 }}
                 className="text-red-500"
@@ -344,9 +446,14 @@ export default function AddProductPage() {
 
         <button
           type="submit"
-          disabled={loading}
-          className="w-full rounded-xl bg-blue-600 px-5 py-3 font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={
+            loading ||
+            categoriesLoading ||
+            categories.length === 0
+          }
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
+          {loading && <Loader2 size={18} className="animate-spin" />}
           {loading ? "Submitting Product..." : "Submit Product"}
         </button>
       </form>
