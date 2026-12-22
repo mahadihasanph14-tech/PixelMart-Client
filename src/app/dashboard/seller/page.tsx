@@ -12,9 +12,24 @@ import {
   Clock,
   CheckCircle,
   AlertCircle,
+  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -43,9 +58,68 @@ type Order = {
   }[];
 };
 
+type MonthlySale = {
+  _id: {
+    year: number;
+    month: number;
+  };
+  revenue: number;
+  unitsSold: number;
+  orders: number;
+};
+
+type TopProduct = {
+  _id: string;
+  productName: string;
+  totalSales: number;
+  revenue: number;
+};
+
+type OrderStatus = {
+  _id: string;
+  count: number;
+};
+
+type AnalyticsStats = {
+  totalProducts?: number;
+  approvedProducts?: number;
+  pendingProducts?: number;
+  totalOrders?: number;
+  paidOrders?: number;
+  grossRevenue?: number;
+  unitsSold?: number;
+  commissionRate?: number;
+  commissionAmount?: number;
+  estimatedEarnings?: number;
+};
+
+type AnalyticsData = {
+  stats: AnalyticsStats;
+  monthlySales: MonthlySale[];
+  topProducts: TopProduct[];
+  orderStatuses: OrderStatus[];
+};
+
+const STATUS_COLORS = [
+  "#3B82F6",
+  "#10B981",
+  "#F59E0B",
+  "#EF4444",
+  "#8B5CF6",
+];
+
+const formatMoney = (amount: number) =>
+  `$${Number(amount || 0).toFixed(2)}`;
+
+const monthName = (month: number) =>
+  new Date(2000, month - 1, 1).toLocaleString("en-US", {
+    month: "short",
+  });
+
 export default function SellerDashboardPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -68,19 +142,25 @@ export default function SellerDashboardPage() {
         Authorization: `Bearer ${token}`,
       };
 
-      const [productResponse, orderResponse] = await Promise.all([
-        fetch(`${API_URL}/api/products/seller`, {
-          headers,
-          cache: "no-store",
-        }),
-        fetch(`${API_URL}/api/orders/seller`, {
-          headers,
-          cache: "no-store",
-        }),
-      ]);
+      const [productResponse, orderResponse, analyticsResponse] =
+        await Promise.all([
+          fetch(`${API_URL}/api/products/seller`, {
+            headers,
+            cache: "no-store",
+          }),
+          fetch(`${API_URL}/api/orders/seller`, {
+            headers,
+            cache: "no-store",
+          }),
+          fetch(`${API_URL}/api/analytics/seller`, {
+            headers,
+            cache: "no-store",
+          }),
+        ]);
 
       const productResult = await productResponse.json();
       const orderResult = await orderResponse.json();
+      const analyticsResult = await analyticsResponse.json();
 
       if (!productResponse.ok) {
         throw new Error(
@@ -91,6 +171,12 @@ export default function SellerDashboardPage() {
       if (!orderResponse.ok) {
         throw new Error(
           orderResult.message || "Could not load orders."
+        );
+      }
+
+      if (!analyticsResponse.ok) {
+        throw new Error(
+          analyticsResult.message || "Could not load analytics."
         );
       }
 
@@ -106,6 +192,12 @@ export default function SellerDashboardPage() {
         Array.isArray(orderResult.orders)
           ? orderResult.orders
           : []
+      );
+
+      setAnalytics(
+        analyticsResult.success
+          ? analyticsResult.analytics || analyticsResult.data || null
+          : null
       );
     } catch (error) {
       toast.error(
@@ -138,14 +230,51 @@ export default function SellerDashboardPage() {
 
   const totalOrders = orders.length;
 
-  const totalEarnings = paidOrders.reduce(
-    (total, order) => total + Number(order.totalAmount || 0),
-    0
-  );
-
   const totalSales = products.reduce(
     (total, product) => total + Number(product.totalSales || 0),
     0
+  );
+
+  const analyticsStats = analytics?.stats;
+
+  const grossRevenue = Number(
+    analyticsStats?.grossRevenue || 0
+  );
+
+  const commissionAmount = Number(
+    analyticsStats?.commissionAmount ??
+      grossRevenue * 0.1
+  );
+
+  const estimatedEarnings = Number(
+    analyticsStats?.estimatedEarnings ??
+      grossRevenue - commissionAmount
+  );
+
+  const commissionRate = Number(
+    analyticsStats?.commissionRate ?? 10
+  );
+
+  const unitsSold = Number(
+    analyticsStats?.unitsSold ?? totalSales
+  );
+
+  const monthlySales = (analytics?.monthlySales || []).map(
+    (item) => ({
+      month: `${monthName(item._id.month)} ${item._id.year}`,
+      revenue: Number(item.revenue || 0),
+      unitsSold: Number(item.unitsSold || 0),
+      orders: Number(item.orders || 0),
+    })
+  );
+
+  const topProducts = analytics?.topProducts || [];
+
+  const orderStatuses = (analytics?.orderStatuses || []).map(
+    (item) => ({
+      name: item._id,
+      value: Number(item.count || 0),
+    })
   );
 
   const recentOrders = [...orders]
@@ -172,15 +301,15 @@ export default function SellerDashboardPage() {
       bg: "bg-purple-500/10",
     },
     {
-      title: "Total Earnings",
-      value: `$${totalEarnings.toFixed(2)}`,
+      title: "Gross Revenue",
+      value: formatMoney(grossRevenue),
       icon: DollarSign,
       color: "text-green-500",
       bg: "bg-green-500/10",
     },
     {
       title: "Products Sold",
-      value: totalSales,
+      value: unitsSold,
       icon: TrendingUp,
       color: "text-orange-500",
       bg: "bg-orange-500/10",
@@ -197,6 +326,7 @@ export default function SellerDashboardPage() {
 
   return (
     <div className="space-y-7 p-4 sm:p-6">
+      {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold sm:text-3xl">
@@ -242,6 +372,284 @@ export default function SellerDashboardPage() {
         })}
       </div>
 
+      {/* Earnings Overview */}
+      <section>
+        <h2 className="mb-4 text-xl font-bold">
+          Earnings Overview
+        </h2>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="pm-card rounded-2xl p-5">
+            <div className="flex items-center gap-3">
+              <DollarSign className="text-green-500" size={22} />
+              <span className="font-medium">Gross Revenue</span>
+            </div>
+            <p className="mt-3 text-2xl font-bold">
+              {formatMoney(grossRevenue)}
+            </p>
+            <p className="mt-1 text-xs pm-muted">
+              Total paid product sales
+            </p>
+          </div>
+
+          <div className="pm-card rounded-2xl p-5">
+            <div className="flex items-center gap-3">
+              <TrendingUp className="text-amber-500" size={22} />
+              <span className="font-medium">
+                Platform Commission
+              </span>
+            </div>
+            <p className="mt-3 text-2xl font-bold">
+              {formatMoney(commissionAmount)}
+            </p>
+            <p className="mt-1 text-xs pm-muted">
+              {commissionRate}% platform commission
+            </p>
+          </div>
+
+          <div className="pm-card rounded-2xl p-5">
+            <div className="flex items-center gap-3">
+              <Wallet className="text-blue-500" size={22} />
+              <span className="font-medium">
+                Estimated Earnings
+              </span>
+            </div>
+            <p className="mt-3 text-2xl font-bold">
+              {formatMoney(estimatedEarnings)}
+            </p>
+            <p className="mt-1 text-xs pm-muted">
+              Revenue after platform commission
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Monthly Sales Chart */}
+      <section className="pm-card rounded-2xl p-5">
+        <div className="mb-5">
+          <h2 className="text-lg font-bold">
+            Monthly Sales Analytics
+          </h2>
+          <p className="mt-1 text-sm pm-muted">
+            Your monthly paid sales revenue
+          </p>
+        </div>
+
+        {monthlySales.length === 0 ? (
+          <div className="grid h-64 place-items-center pm-muted">
+            No sales analytics available yet.
+          </div>
+        ) : (
+          <div className="h-72 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={monthlySales}>
+                <defs>
+                  <linearGradient
+                    id="sellerRevenueGradient"
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
+                    <stop
+                      offset="5%"
+                      stopColor="#3B82F6"
+                      stopOpacity={0.35}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor="#3B82F6"
+                      stopOpacity={0}
+                    />
+                  </linearGradient>
+                </defs>
+
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  stroke="var(--border)"
+                />
+
+                <XAxis
+                  dataKey="month"
+                  tick={{ fontSize: 12 }}
+                  stroke="var(--muted-foreground)"
+                />
+
+                <YAxis
+                  tick={{ fontSize: 12 }}
+                  stroke="var(--muted-foreground)"
+                />
+
+                <Tooltip
+                  formatter={(value) => formatMoney(Number(value))}
+                />
+
+                <Area
+                  type="monotone"
+                  dataKey="revenue"
+                  name="Revenue"
+                  stroke="#3B82F6"
+                  strokeWidth={3}
+                  fill="url(#sellerRevenueGradient)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </section>
+
+      {/* Product and Order Analytics */}
+      <div className="grid gap-5 xl:grid-cols-2">
+        {/* Top Products */}
+        <section className="pm-card rounded-2xl p-5">
+          <div className="mb-5">
+            <h2 className="text-lg font-bold">
+              Top Selling Products
+            </h2>
+            <p className="mt-1 text-sm pm-muted">
+              Your best performing products
+            </p>
+          </div>
+
+          {topProducts.length === 0 ? (
+            <div className="grid h-56 place-items-center pm-muted">
+              No product sales available yet.
+            </div>
+          ) : (
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={topProducts}
+                  layout="vertical"
+                  margin={{ left: 10, right: 15 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    horizontal={false}
+                    stroke="var(--border)"
+                  />
+
+                  <XAxis type="number" />
+
+                  <YAxis
+                    type="category"
+                    dataKey="productName"
+                    width={110}
+                    tick={{ fontSize: 11 }}
+                  />
+
+                  <Tooltip
+                    formatter={(value) => [
+                      Number(value),
+                      "Units Sold",
+                    ]}
+                  />
+
+                  <Bar
+                    dataKey="totalSales"
+                    name="Units Sold"
+                    fill="#10B981"
+                    radius={[0, 5, 5, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {topProducts.length > 0 && (
+            <div className="mt-4 space-y-3">
+              {topProducts.slice(0, 5).map((product) => (
+                <div
+                  key={product._id}
+                  className="flex items-center justify-between gap-3 border-t pt-3"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  <span className="truncate text-sm font-medium">
+                    {product.productName}
+                  </span>
+                  <span className="shrink-0 text-sm font-semibold text-green-500">
+                    {formatMoney(product.revenue)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Order Status */}
+        <section className="pm-card rounded-2xl p-5">
+          <div className="mb-5">
+            <h2 className="text-lg font-bold">
+              Order Status Overview
+            </h2>
+            <p className="mt-1 text-sm pm-muted">
+              Distribution of your customer orders
+            </p>
+          </div>
+
+          {orderStatuses.length === 0 ? (
+            <div className="grid h-56 place-items-center pm-muted">
+              No order status data available.
+            </div>
+          ) : (
+            <>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={orderStatuses}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={90}
+                      innerRadius={48}
+                      paddingAngle={3}
+                    >
+                      {orderStatuses.map((item, index) => (
+                        <Cell
+                          key={item.name}
+                          fill={
+                            STATUS_COLORS[
+                              index % STATUS_COLORS.length
+                            ]
+                          }
+                        />
+                      ))}
+                    </Pie>
+
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-3">
+                {orderStatuses.map((item, index) => (
+                  <div
+                    key={item.name}
+                    className="flex items-center gap-2 text-xs"
+                  >
+                    <span
+                      className="h-3 w-3 rounded-full"
+                      style={{
+                        backgroundColor:
+                          STATUS_COLORS[
+                            index % STATUS_COLORS.length
+                          ],
+                      }}
+                    />
+                    <span>
+                      {item.name}: {item.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+
       {/* Product Status */}
       <section>
         <h2 className="mb-4 text-xl font-bold">
@@ -283,7 +691,8 @@ export default function SellerDashboardPage() {
 
       {/* Recent Orders */}
       <section className="pm-card overflow-hidden rounded-2xl">
-        <div className="flex items-center justify-between border-b p-5"
+        <div
+          className="flex items-center justify-between border-b p-5"
           style={{ borderColor: "var(--border)" }}
         >
           <div>
@@ -334,7 +743,7 @@ export default function SellerDashboardPage() {
                     </td>
 
                     <td className="px-5 py-4 font-semibold">
-                      ${Number(order.totalAmount || 0).toFixed(2)}
+                      {formatMoney(order.totalAmount)}
                     </td>
 
                     <td className="px-5 py-4">
