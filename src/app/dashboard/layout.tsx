@@ -13,6 +13,7 @@ const menus = {
     { name: "My Reviews", href: "/dashboard/buyer/reviews" },
     { name: "Wishlist", href: "/dashboard/buyer/wishlist" },
     { name: "Compare Products", href: "/dashboard/buyer/compare" },
+    { name: "AI Recommendations", href: "/dashboard/buyer/ai-recommendations" },
     { name: "My Downloads", href: "/dashboard/buyer/downloads" },
     { name: "My Profile", href: "/dashboard/buyer/profile" },
   ],
