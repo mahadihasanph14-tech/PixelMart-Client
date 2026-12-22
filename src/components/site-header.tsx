@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ShoppingBag,
   LayoutDashboard,
   LogOut,
   ShoppingCart,
+  Bell,
 } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
 import { authClient } from "@/lib/auth-client";
@@ -21,48 +22,41 @@ export function SiteHeader() {
   const { data: session, isPending } = authClient.useSession();
 
   const [cartCount, setCartCount] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(0);
 
-  async function handleSignOut() {
-    await authClient.signOut();
-    setCartCount(0);
-    router.refresh();
-    router.push("/login");
-  }
+  const loadHeaderData = useCallback(async () => {
+    if (!session?.user) {
+      setCartCount(0);
+      setUnreadCount(0);
+      return;
+    }
 
-  useEffect(() => {
-    let active = true;
+    try {
+      const tokenResult = await authClient.token();
+      const token = tokenResult.data?.token;
 
-    async function loadCartCount() {
-      if (!session?.user) {
-        setCartCount(0);
-        return;
-      }
+      if (!token) return;
 
-      try {
-        const tokenResult = await authClient.token();
-        const token = tokenResult.data?.token;
+      const headers = {
+        Authorization: `Bearer ${token}`,
+      };
 
-        if (!token) return;
+      // Load cart count
+      const cartResponse = await fetch(`${API_URL}/api/cart`, {
+        headers,
+        cache: "no-store",
+      });
 
-        const response = await fetch(`${API_URL}/api/cart`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          cache: "no-store",
-        });
+      if (cartResponse.ok) {
+        const result = await cartResponse.json();
 
-        if (!response.ok) return;
-
-        const result = await response.json();
-
-        // Supports common cart response structures.
         const items =
           result.cart?.items ??
           result.data?.items ??
           result.items ??
           [];
 
-        if (active && Array.isArray(items)) {
+        if (Array.isArray(items)) {
           const count = items.reduce(
             (total: number, item: { quantity?: number }) =>
               total + (Number(item.quantity) || 0),
@@ -71,17 +65,49 @@ export function SiteHeader() {
 
           setCartCount(count);
         }
-      } catch {
-        // Cart count is optional.
       }
+
+      // Load unread notifications
+      const notificationResponse = await fetch(
+        `${API_URL}/api/notifications`,
+        {
+          headers,
+          cache: "no-store",
+        }
+      );
+
+      if (notificationResponse.ok) {
+        const result = await notificationResponse.json();
+
+        if (result.success) {
+          setUnreadCount(Number(result.unreadCount) || 0);
+        }
+      }
+    } catch {
+      // Header counters are optional.
     }
-
-    loadCartCount();
-
-    return () => {
-      active = false;
-    };
   }, [session?.user]);
+
+  useEffect(() => {
+    loadHeaderData();
+
+    if (!session?.user) return;
+
+    // Refresh notification and cart counts periodically.
+    const interval = setInterval(loadHeaderData, 30000);
+
+    return () => clearInterval(interval);
+  }, [loadHeaderData, session?.user]);
+
+  async function handleSignOut() {
+    await authClient.signOut();
+
+    setCartCount(0);
+    setUnreadCount(0);
+
+    router.refresh();
+    router.push("/login");
+  }
 
   return (
     <header
@@ -123,6 +149,23 @@ export function SiteHeader() {
 
           {!isPending && session?.user ? (
             <>
+              {/* Notifications */}
+              <Link
+                href="/dashboard/notifications"
+                aria-label="Notifications"
+                title="Notifications"
+                className="relative grid h-10 w-10 place-items-center rounded-xl border transition hover:bg-blue-500/10"
+                style={{ borderColor: "var(--border)" }}
+              >
+                <Bell size={19} />
+
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </Link>
+
               {/* Shopping Cart */}
               <Link
                 href="/dashboard/buyer/cart"
@@ -146,9 +189,7 @@ export function SiteHeader() {
                 className="pm-outline inline-flex items-center gap-2 text-sm"
               >
                 <LayoutDashboard size={15} />
-                <span className="hidden sm:inline">
-                  Dashboard
-                </span>
+                <span className="hidden sm:inline">Dashboard</span>
               </Link>
 
               {/* Sign Out */}
@@ -157,9 +198,7 @@ export function SiteHeader() {
                 className="pm-button inline-flex items-center gap-2 text-sm"
               >
                 <LogOut size={15} />
-                <span className="hidden sm:inline">
-                  Sign Out
-                </span>
+                <span className="hidden sm:inline">Sign Out</span>
               </button>
             </>
           ) : !isPending ? (
