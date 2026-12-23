@@ -8,12 +8,12 @@ import { authClient } from "@/lib/auth-client";
 import DashboardSection from "@/components/dashboard/dashboard-section";
 
 type OrderItem = {
-  productId?: string;
-  productName?: string;
-  name?: string;
+  productId: string;
+  name: string;
+  image: string;
   quantity: number;
-  price?: number;
-  subtotal?: number;
+  price: number;
+  sellerId: string;
 };
 
 type Order = {
@@ -107,7 +107,7 @@ export default function BuyerOrdersPage() {
 
     setReviewTarget({
       productId: item.productId,
-      productName: item.productName || item.name || "Product",
+      productName: item.name || "Product",
     });
     setRating(5);
     setComment("");
@@ -271,7 +271,7 @@ export default function BuyerOrdersPage() {
                 {orders.map((order) => {
                   const items = order.items || [];
                   const productNames = items
-                    .map((item) => item.productName || item.name || "Product")
+                    .map((item) => item.name || "Product")
                     .join(", ");
 
                   const quantity = items.reduce(

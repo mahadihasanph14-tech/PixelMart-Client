@@ -16,6 +16,9 @@ import { authClient } from "@/lib/auth-client";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+const MAX_RETRIES = 5;
+const RETRY_DELAY = 2000;
+
 interface VerificationResult {
   success: boolean;
   payment?: {
@@ -57,31 +60,45 @@ function SuccessContent() {
           throw new Error("Please log in to verify your payment.");
         }
 
-        const response = await fetch(
-          `${API_URL}/api/payments/verify-session?session_id=${encodeURIComponent(
-            sessionId
-          )}`,
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json",
-            },
-            credentials: "include",
-            cache: "no-store",
-          }
-        );
+        for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+          if (!active) return;
 
-        const data: VerificationResult = await response.json();
-
-        if (!response.ok || !data.success) {
-          throw new Error(
-            data.message || "Payment verification failed."
+          const response = await fetch(
+            `${API_URL}/api/payments/verify-session?session_id=${encodeURIComponent(
+              sessionId
+            )}`,
+            {
+              method: "GET",
+              headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+              },
+              credentials: "include",
+              cache: "no-store",
+            }
           );
-        }
 
-        if (active) {
+          const data: VerificationResult = await response.json();
+
+          if (!response.ok || !data.success) {
+            throw new Error(
+              data.message || "Payment verification failed."
+            );
+          }
+
+          if (!active) return;
+
           setResult(data);
+
+          if (data.payment?.isVerified === true) {
+            break;
+          }
+
+          if (attempt < MAX_RETRIES) {
+            await new Promise((resolve) =>
+              setTimeout(resolve, RETRY_DELAY)
+            );
+          }
         }
       } catch (err) {
         if (active) {

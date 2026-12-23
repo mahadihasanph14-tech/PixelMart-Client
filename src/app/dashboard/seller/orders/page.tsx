@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -59,15 +60,12 @@ export default function SellerOrdersPage() {
         return;
       }
 
-      const response = await fetch(
-        `${API_URL}/api/orders/seller`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          cache: "no-store",
-        }
-      );
+      const response = await fetch(`${API_URL}/api/orders/seller`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+      });
 
       const result = await response.json();
 
@@ -75,9 +73,7 @@ export default function SellerOrdersPage() {
         throw new Error(result.message || "Failed to load orders.");
       }
 
-      setOrders(
-        Array.isArray(result.orders) ? result.orders : []
-      );
+      setOrders(Array.isArray(result.orders) ? result.orders : []);
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -120,9 +116,7 @@ export default function SellerOrdersPage() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.message || "Status update failed."
-        );
+        throw new Error(result.message || "Status update failed.");
       }
 
       setOrders((previous) =>
@@ -145,6 +139,16 @@ export default function SellerOrdersPage() {
     }
   }
 
+  const getSellerAmount = (order: Order) =>
+    order.items.reduce(
+      (total, item) => total + item.price * item.quantity,
+      0
+    );
+
+  const totalSales = orders
+    .filter((order) => order.paymentStatus === "Paid")
+    .reduce((total, order) => total + getSellerAmount(order), 0);
+
   const filteredOrders = orders.filter((order) => {
     const matchesSearch =
       (order.orderNumber || order._id)
@@ -152,11 +156,13 @@ export default function SellerOrdersPage() {
         .includes(search.toLowerCase()) ||
       (order.buyerEmail || "")
         .toLowerCase()
-        .includes(search.toLowerCase());
+        .includes(search.toLowerCase()) ||
+      order.items.some((item) =>
+        item.name.toLowerCase().includes(search.toLowerCase())
+      );
 
     const matchesFilter =
-      filter === "All" ||
-      order.orderStatus === filter;
+      filter === "All" || order.orderStatus === filter;
 
     return matchesSearch && matchesFilter;
   });
@@ -172,7 +178,7 @@ export default function SellerOrdersPage() {
           Customer Orders
         </h1>
         <p className="mt-1 pm-muted">
-          View customer purchases and manage order status.
+          View customer purchases and manage your product orders.
         </p>
       </div>
 
@@ -180,26 +186,20 @@ export default function SellerOrdersPage() {
         <div className="pm-card rounded-2xl p-5">
           <ShoppingBag className="mb-3 text-blue-500" size={24} />
           <p className="text-sm pm-muted">Total Orders</p>
-          <h2 className="mt-1 text-2xl font-bold">
-            {orders.length}
-          </h2>
+          <h2 className="mt-1 text-2xl font-bold">{orders.length}</h2>
         </div>
 
         <div className="pm-card rounded-2xl p-5">
           <Package className="mb-3 text-green-500" size={24} />
           <p className="text-sm pm-muted">Paid Orders</p>
-          <h2 className="mt-1 text-2xl font-bold">
-            {paidCount}
-          </h2>
+          <h2 className="mt-1 text-2xl font-bold">{paidCount}</h2>
         </div>
 
         <div className="pm-card rounded-2xl p-5">
           <ShoppingBag className="mb-3 text-amber-500" size={24} />
-          <p className="text-sm pm-muted">Pending Orders</p>
+          <p className="text-sm pm-muted">Your Paid Sales</p>
           <h2 className="mt-1 text-2xl font-bold">
-            {orders.filter(
-              (order) => order.orderStatus === "Pending"
-            ).length}
+            ${totalSales.toFixed(2)}
           </h2>
         </div>
       </div>
@@ -213,7 +213,7 @@ export default function SellerOrdersPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search order or buyer email..."
+            placeholder="Search order, product or buyer email..."
             className="w-full rounded-xl border bg-transparent py-3 pl-10 pr-4 outline-none"
             style={{ borderColor: "var(--border)" }}
           />
@@ -259,8 +259,8 @@ export default function SellerOrdersPage() {
                 <tr>
                   <th className="px-5 py-4">Order</th>
                   <th className="px-5 py-4">Buyer</th>
-                  <th className="px-5 py-4">Products</th>
-                  <th className="px-5 py-4">Amount</th>
+                  <th className="px-5 py-4">Your Products</th>
+                  <th className="px-5 py-4">Your Amount</th>
                   <th className="px-5 py-4">Payment</th>
                   <th className="px-5 py-4">Order Status</th>
                   <th className="px-5 py-4">Update</th>
@@ -281,12 +281,10 @@ export default function SellerOrdersPage() {
                       </p>
                     </td>
 
-                    <td className="px-5 py-4">
-                      {order.buyerEmail}
-                    </td>
+                    <td className="px-5 py-4">{order.buyerEmail}</td>
 
                     <td className="min-w-[180px] px-5 py-4">
-                      {order.items?.map((item, index) => (
+                      {order.items.map((item, index) => (
                         <p key={`${item.productId}-${index}`}>
                           {item.name} × {item.quantity}
                         </p>
@@ -294,7 +292,7 @@ export default function SellerOrdersPage() {
                     </td>
 
                     <td className="px-5 py-4 font-semibold">
-                      ${Number(order.totalAmount).toFixed(2)}
+                      ${getSellerAmount(order).toFixed(2)}
                     </td>
 
                     <td className="px-5 py-4">
