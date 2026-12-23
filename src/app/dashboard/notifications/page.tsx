@@ -51,6 +51,7 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"All" | "Unread">("All");
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [updatingAll, setUpdatingAll] = useState(false);
 
   const getToken = useCallback(async () => {
     const { data, error } = await authClient.token();
@@ -81,8 +82,16 @@ export default function NotificationsPage() {
         throw new Error(result.message || "Failed to load notifications");
       }
 
-      setNotifications(result.notifications || []);
-      setUnreadCount(result.unreadCount || 0);
+      const items = Array.isArray(result.notifications)
+        ? result.notifications
+        : [];
+
+      setNotifications(items);
+      setUnreadCount(
+        typeof result.unreadCount === "number"
+          ? result.unreadCount
+          : items.filter((item: Notification) => !item.isRead).length
+      );
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -99,6 +108,10 @@ export default function NotificationsPage() {
   }, [loadNotifications]);
 
   async function markAsRead(id: string) {
+    const notification = notifications.find((item) => item._id === id);
+
+    if (!notification || notification.isRead || processingId) return;
+
     try {
       setProcessingId(id);
 
@@ -137,9 +150,11 @@ export default function NotificationsPage() {
   }
 
   async function markAllAsRead() {
-    if (unreadCount === 0) return;
+    if (unreadCount === 0 || updatingAll) return;
 
     try {
+      setUpdatingAll(true);
+
       const token = await getToken();
 
       const response = await fetch(
@@ -168,10 +183,14 @@ export default function NotificationsPage() {
       toast.error(
         error instanceof Error ? error.message : "Something went wrong"
       );
+    } finally {
+      setUpdatingAll(false);
     }
   }
 
   async function removeNotification(id: string) {
+    if (processingId) return;
+
     try {
       setProcessingId(id);
 
@@ -227,27 +246,29 @@ export default function NotificationsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-blue-100 p-3 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
-              <Bell size={25} />
-            </div>
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl bg-blue-100 p-3 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
+            <Bell size={25} />
+          </div>
 
-            <div>
-              <h1 className="text-3xl font-bold">Notifications</h1>
-              <p className="mt-1 text-sm text-gray-500">
-                Stay updated with your PixelMart activity.
-              </p>
-            </div>
+          <div>
+            <h1 className="text-3xl font-bold">Notifications</h1>
+            <p className="mt-1 text-sm text-gray-500">
+              Stay updated with your PixelMart activity.
+            </p>
           </div>
         </div>
 
         <button
           onClick={markAllAsRead}
-          disabled={unreadCount === 0}
+          disabled={unreadCount === 0 || updatingAll}
           className="inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800"
         >
-          <CheckCheck size={17} />
+          {updatingAll ? (
+            <Loader2 size={17} className="animate-spin" />
+          ) : (
+            <CheckCheck size={17} />
+          )}
           Mark all as read
         </button>
       </div>
@@ -367,7 +388,11 @@ export default function NotificationsPage() {
                         disabled={processingId === notification._id}
                         className="inline-flex items-center gap-1 text-sm font-semibold text-red-500 hover:underline disabled:opacity-50"
                       >
-                        <Trash2 size={14} />
+                        {processingId === notification._id ? (
+                          <Loader2 size={14} className="animate-spin" />
+                        ) : (
+                          <Trash2 size={14} />
+                        )}
                         Delete
                       </button>
                     </div>

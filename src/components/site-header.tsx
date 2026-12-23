@@ -13,8 +13,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export function SiteHeader() {
   const router = useRouter();
@@ -35,7 +34,11 @@ export function SiteHeader() {
       const tokenResult = await authClient.token();
       const token = tokenResult.data?.token;
 
-      if (!token) return;
+      if (!token) {
+        setCartCount(0);
+        setUnreadCount(0);
+        return;
+      }
 
       const headers = {
         Authorization: `Bearer ${token}`,
@@ -51,16 +54,13 @@ export function SiteHeader() {
         const result = await cartResponse.json();
 
         const items =
-          result.cart?.items ??
-          result.data?.items ??
-          result.items ??
-          [];
+          result.cart?.items ?? result.data?.items ?? result.items ?? [];
 
         if (Array.isArray(items)) {
           const count = items.reduce(
             (total: number, item: { quantity?: number }) =>
               total + (Number(item.quantity) || 0),
-            0
+            0,
           );
 
           setCartCount(count);
@@ -68,13 +68,10 @@ export function SiteHeader() {
       }
 
       // Load unread notifications
-      const notificationResponse = await fetch(
-        `${API_URL}/api/notifications`,
-        {
-          headers,
-          cache: "no-store",
-        }
-      );
+      const notificationResponse = await fetch(`${API_URL}/api/notifications`, {
+        headers,
+        cache: "no-store",
+      });
 
       if (notificationResponse.ok) {
         const result = await notificationResponse.json();
@@ -114,8 +111,7 @@ export function SiteHeader() {
       className="sticky top-0 z-40 border-b backdrop-blur-xl"
       style={{
         borderColor: "var(--border)",
-        background:
-          "color-mix(in srgb, var(--background) 88%, transparent)",
+        background: "color-mix(in srgb, var(--background) 88%, transparent)",
       }}
     >
       <div className="container-pm flex h-[76px] items-center justify-between gap-5">
@@ -210,10 +206,7 @@ export function SiteHeader() {
                 Login
               </Link>
 
-              <Link
-                href="/register"
-                className="pm-button text-sm"
-              >
+              <Link href="/register" className="pm-button text-sm">
                 <ShoppingBag size={15} />
                 Get Started
               </Link>
