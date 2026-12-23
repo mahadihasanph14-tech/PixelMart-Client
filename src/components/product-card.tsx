@@ -24,14 +24,9 @@ export type ProductPreview = {
   badge?: string;
 };
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-export function ProductCard({
-  product,
-}: {
-  product: ProductPreview;
-}) {
+export function ProductCard({ product }: { product: ProductPreview }) {
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isCompared, setIsCompared] = useState(false);
 
@@ -39,8 +34,7 @@ export function ProductCard({
   const [compareLoading, setCompareLoading] = useState(false);
   const [cartLoading, setCartLoading] = useState(false);
 
-  const averageRating =
-    product.averageRating ?? product.rating ?? 0;
+  const averageRating = product.averageRating ?? product.rating ?? 0;
 
   const reviewCount = product.reviewCount ?? 0;
 
@@ -54,21 +48,20 @@ export function ProductCard({
 
         if (!token) return;
 
-        const [wishlistResponse, compareResponse] =
-          await Promise.all([
-            fetch(`${API_URL}/api/wishlist`, {
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
-              cache: "no-store",
-            }),
-            fetch(`${API_URL}/api/comparison`, {
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
-              cache: "no-store",
-            }),
-          ]);
+        const [wishlistResponse, compareResponse] = await Promise.all([
+          fetch(`${API_URL}/api/wishlist`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            cache: "no-store",
+          }),
+          fetch(`${API_URL}/api/comparison`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            cache: "no-store",
+          }),
+        ]);
 
         if (wishlistResponse.ok) {
           const result = await wishlistResponse.json();
@@ -76,9 +69,8 @@ export function ProductCard({
           if (active && Array.isArray(result.products)) {
             setIsWishlisted(
               result.products.some(
-                (item: { _id: string }) =>
-                  item._id === product._id
-              )
+                (item: { _id: string }) => item._id === product._id,
+              ),
             );
           }
         }
@@ -89,9 +81,8 @@ export function ProductCard({
           if (active && Array.isArray(result.data)) {
             setIsCompared(
               result.data.some(
-                (item: { _id: string }) =>
-                  item._id === product._id
-              )
+                (item: { _id: string }) => item._id === product._id,
+              ),
             );
           }
         }
@@ -121,36 +112,27 @@ export function ProductCard({
         return;
       }
 
-      const response = await fetch(
-        `${API_URL}/api/wishlist/${product._id}`,
-        {
-          method: isWishlisted ? "DELETE" : "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const response = await fetch(`${API_URL}/api/wishlist/${product._id}`, {
+        method: isWishlisted ? "DELETE" : "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.message || "Wishlist update failed."
-        );
+        throw new Error(result.message || "Wishlist update failed.");
       }
 
       setIsWishlisted(!isWishlisted);
 
       toast.success(
-        isWishlisted
-          ? "Removed from wishlist."
-          : "Added to wishlist."
+        isWishlisted ? "Removed from wishlist." : "Added to wishlist.",
       );
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong."
+        error instanceof Error ? error.message : "Something went wrong.",
       );
     } finally {
       setWishlistLoading(false);
@@ -171,36 +153,27 @@ export function ProductCard({
         return;
       }
 
-      const response = await fetch(
-        `${API_URL}/api/comparison/${product._id}`,
-        {
-          method: isCompared ? "DELETE" : "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const response = await fetch(`${API_URL}/api/comparison/${product._id}`, {
+        method: isCompared ? "DELETE" : "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.message || "Comparison update failed."
-        );
+        throw new Error(result.message || "Comparison update failed.");
       }
 
       setIsCompared(!isCompared);
 
       toast.success(
-        isCompared
-          ? "Removed from comparison."
-          : "Added to comparison."
+        isCompared ? "Removed from comparison." : "Added to comparison.",
       );
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong."
+        error instanceof Error ? error.message : "Something went wrong.",
       );
     } finally {
       setCompareLoading(false);
@@ -222,35 +195,28 @@ export function ProductCard({
         return;
       }
 
-      const response = await fetch(
-        `${API_URL}/api/cart/items`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            productId: product._id,
-            quantity: 1,
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/api/cart/items`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          productId: product._id,
+          quantity: 1,
+        }),
+      });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.message || "Failed to add product to cart."
-        );
+        throw new Error(result.message || "Failed to add product to cart.");
       }
 
       toast.success("Product added to cart successfully!");
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong."
+        error instanceof Error ? error.message : "Something went wrong.",
       );
     } finally {
       setCartLoading(false);
@@ -275,24 +241,14 @@ export function ProductCard({
           type="button"
           onClick={toggleWishlist}
           disabled={wishlistLoading}
-          aria-label={
-            isWishlisted
-              ? "Remove from wishlist"
-              : "Add to wishlist"
-          }
-          title={
-            isWishlisted
-              ? "Remove from wishlist"
-              : "Add to wishlist"
-          }
+          aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
+          title={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
           className="absolute left-3 top-3 grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-white/90 shadow-md transition hover:scale-110 disabled:opacity-50"
         >
           <Heart
             size={20}
             className={
-              isWishlisted
-                ? "fill-red-500 text-red-500"
-                : "text-gray-700"
+              isWishlisted ? "fill-red-500 text-red-500" : "text-gray-700"
             }
           />
         </button>
@@ -303,15 +259,9 @@ export function ProductCard({
           onClick={toggleComparison}
           disabled={compareLoading}
           aria-label={
-            isCompared
-              ? "Remove from comparison"
-              : "Add to comparison"
+            isCompared ? "Remove from comparison" : "Add to comparison"
           }
-          title={
-            isCompared
-              ? "Remove from comparison"
-              : "Add to comparison"
-          }
+          title={isCompared ? "Remove from comparison" : "Add to comparison"}
           className={`absolute left-[3.75rem] top-3 grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-white/90 shadow-md transition hover:scale-110 disabled:opacity-50 ${
             isCompared ? "text-teal-600" : "text-gray-700"
           }`}
@@ -338,18 +288,11 @@ export function ProductCard({
           </span>
 
           <span className="inline-flex shrink-0 items-center gap-1">
-            <Star
-              size={13}
-              className="fill-amber-400 text-amber-400"
-            />
+            <Star size={13} className="fill-amber-400 text-amber-400" />
 
-            {averageRating > 0
-              ? averageRating.toFixed(1)
-              : "New"}
+            {averageRating > 0 ? averageRating.toFixed(1) : "New"}
 
-            {reviewCount > 0 && (
-              <span>({reviewCount})</span>
-            )}
+            {reviewCount > 0 && <span>({reviewCount})</span>}
           </span>
         </div>
 
@@ -357,15 +300,13 @@ export function ProductCard({
           className="mt-4 flex items-center justify-between border-t pt-3"
           style={{ borderColor: "var(--border)" }}
         >
-          <strong className="text-lg">
-            ${product.price.toFixed(2)}
-          </strong>
+          <strong className="text-lg">${product.price.toFixed(2)}</strong>
 
           <Link
-            href="/explore"
+            href={`/product/${product._id}`}
             className="inline-flex items-center gap-1 text-sm font-bold text-blue-500"
           >
-            Explore <ArrowUpRight size={15} />
+            View Details <ArrowUpRight size={15} />
           </Link>
         </div>
 
