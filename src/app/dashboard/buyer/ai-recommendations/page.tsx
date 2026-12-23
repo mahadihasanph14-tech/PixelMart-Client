@@ -10,7 +10,6 @@ import {
   ShoppingBag,
   WandSparkles,
 } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -48,7 +47,12 @@ export default function AIRecommendationsPage() {
 
   async function loadCategories() {
     try {
-      const response = await fetch(`${API_URL}/api/categories`);
+      const response = await fetch(`${API_URL}/api/categories`, {
+        cache: "no-store",
+      });
+
+      if (!response.ok) return;
+
       const result = await response.json();
 
       if (result.success && Array.isArray(result.categories)) {
@@ -60,6 +64,26 @@ export default function AIRecommendationsPage() {
   }
 
   async function generateRecommendations() {
+    if (loading) return;
+
+    if (interests.length > 500) {
+      setError("Interests cannot exceed 500 characters.");
+      return;
+    }
+
+    if (budget.trim() !== "") {
+      const budgetValue = Number(budget);
+
+      if (
+        !Number.isFinite(budgetValue) ||
+        budgetValue < 0 ||
+        budgetValue > 1000000
+      ) {
+        setError("Please enter a valid budget between 0 and 1000000.");
+        return;
+      }
+    }
+
     setLoading(true);
     setError("");
     setMessage("");
@@ -74,9 +98,9 @@ export default function AIRecommendationsPage() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            interests,
+            interests: interests.trim(),
             category,
-            budget: budget ? Number(budget) : undefined,
+            budget: budget.trim() !== "" ? Number(budget) : undefined,
           }),
         }
       );
@@ -85,12 +109,21 @@ export default function AIRecommendationsPage() {
 
       if (!response.ok || !result.success) {
         throw new Error(
-          result.message || "Unable to generate recommendations"
+          result.message || "Unable to generate recommendations."
         );
       }
 
-      setRecommendations(result.recommendations || []);
-      setMessage(result.message || "Here are your recommendations.");
+      const validRecommendations = Array.isArray(
+        result.recommendations
+      )
+        ? result.recommendations
+        : [];
+
+      setRecommendations(validRecommendations);
+
+      setMessage(
+        result.message || "Here are your recommendations."
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -103,12 +136,11 @@ export default function AIRecommendationsPage() {
   }
 
   useEffect(() => {
-  loadCategories();
-}, []);
+    loadCategories();
+  }, []);
 
   return (
     <div className="space-y-8 pb-10">
-      {/* Header */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-700 via-violet-700 to-purple-700 p-8 text-white">
         <div className="relative z-10 max-w-2xl">
           <div className="mb-3 flex items-center gap-2 text-sm font-medium text-purple-200">
@@ -132,7 +164,6 @@ export default function AIRecommendationsPage() {
         />
       </div>
 
-      {/* Preference Form */}
       <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">
         <div className="mb-6">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white">
@@ -193,6 +224,8 @@ export default function AIRecommendationsPage() {
             <input
               type="number"
               min="0"
+              max="1000000"
+              step="0.01"
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
               placeholder="Enter your budget"
@@ -220,14 +253,12 @@ export default function AIRecommendationsPage() {
         </button>
       </section>
 
-      {/* Error */}
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
           {error}
         </div>
       )}
 
-      {/* Results */}
       {recommendations.length > 0 && (
         <section>
           <div className="mb-6">
@@ -310,7 +341,6 @@ export default function AIRecommendationsPage() {
         </section>
       )}
 
-      {/* Empty result */}
       {!loading &&
         recommendations.length === 0 &&
         message &&
@@ -326,7 +356,6 @@ export default function AIRecommendationsPage() {
           </div>
         )}
 
-      {/* Initial State */}
       {!loading &&
         !message &&
         recommendations.length === 0 &&
