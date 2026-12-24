@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { ProductCard, type ProductPreview } from "@/components/product-card";
+import { HeroProductShowcase } from "@/components/hero-product-showcase";
 import { AIProductSearch } from "@/components/ai-product-search";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -151,53 +152,7 @@ export default function HomePage() {
           </div>
 
           <div className="relative">
-            <div className="absolute -inset-8 rounded-[40px] bg-blue-500/10 blur-3xl" />
-
-            <div className="relative grid grid-cols-2 gap-4">
-              <div className="pm-card col-span-2 p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold pm-muted">
-                    CREATOR TOOLKIT / 2026
-                  </span>
-
-                  <span className="rounded-full bg-blue-500/15 px-3 py-1 text-xs font-bold text-blue-500">
-                    Featured
-                  </span>
-                </div>
-
-                <div className="mt-5 grid grid-cols-3 gap-3">
-                  {["#3B82F6", "#38BDF8", "#A78BFA"].map((c) => (
-                    <div
-                      key={c}
-                      className="h-24 rounded-xl"
-                      style={{
-                        background: `linear-gradient(145deg, ${c}, #082b45)`,
-                      }}
-                    />
-                  ))}
-                </div>
-
-                <div className="mt-4 text-xl font-black">
-                  Make your next idea real.
-                </div>
-
-                <p className="mt-1 text-sm pm-muted">
-                  A curated collection of creator essentials.
-                </p>
-              </div>
-
-              <div className="pm-card p-5">
-                <Layers3 className="text-blue-500" />
-                <div className="mt-4 text-2xl font-black">100+</div>
-                <div className="text-xs pm-muted">Digital products</div>
-              </div>
-
-              <div className="pm-card p-5">
-                <BadgeCheck className="text-cyan-500" />
-                <div className="mt-4 text-2xl font-black">Creator-led</div>
-                <div className="text-xs pm-muted">Independent talent</div>
-              </div>
-            </div>
+            <HeroProductShowcase />
           </div>
         </section>
 
