@@ -17,6 +17,7 @@ export type ProductPreview = {
   name: string;
   category: string;
   price: number;
+  image?: string;
   averageRating?: number;
   reviewCount?: number;
   rating?: number;
@@ -29,13 +30,13 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 export function ProductCard({ product }: { product: ProductPreview }) {
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isCompared, setIsCompared] = useState(false);
+  const [imageError, setImageError] = useState(false);
 
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const [compareLoading, setCompareLoading] = useState(false);
   const [cartLoading, setCartLoading] = useState(false);
 
   const averageRating = product.averageRating ?? product.rating ?? 0;
-
   const reviewCount = product.reviewCount ?? 0;
 
   useEffect(() => {
@@ -180,7 +181,6 @@ export function ProductCard({ product }: { product: ProductPreview }) {
     }
   };
 
-  // Add product to shopping cart
   const addToCart = async () => {
     if (cartLoading) return;
 
@@ -226,9 +226,19 @@ export function ProductCard({ product }: { product: ProductPreview }) {
   return (
     <article className="pm-card group overflow-hidden p-3 transition duration-300 hover:-translate-y-1 hover:shadow-xl">
       <div className="relative grid aspect-[16/10] place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-blue-500/20 via-cyan-400/10 to-indigo-500/30">
-        <div className="grid h-16 w-16 place-items-center rounded-2xl border border-white/30 bg-blue-500 text-2xl font-black text-white shadow-xl">
-          P
-        </div>
+        {product.image && !imageError ? (
+          <img
+            src={product.image}
+            alt={product.name}
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+            loading="lazy"
+            onError={() => setImageError(true)}
+          />
+        ) : (
+          <div className="grid h-16 w-16 place-items-center rounded-2xl border border-white/30 bg-blue-500 text-2xl font-black text-white shadow-xl">
+            P
+          </div>
+        )}
 
         {product.badge && (
           <span className="absolute right-3 top-3 rounded-full bg-blue-500 px-3 py-1 text-xs font-bold text-white">
@@ -236,7 +246,6 @@ export function ProductCard({ product }: { product: ProductPreview }) {
           </span>
         )}
 
-        {/* Wishlist */}
         <button
           type="button"
           onClick={toggleWishlist}
@@ -253,7 +262,6 @@ export function ProductCard({ product }: { product: ProductPreview }) {
           />
         </button>
 
-        {/* Compare */}
         <button
           type="button"
           onClick={toggleComparison}
@@ -310,7 +318,6 @@ export function ProductCard({ product }: { product: ProductPreview }) {
           </Link>
         </div>
 
-        {/* Add to Cart */}
         <button
           type="button"
           onClick={addToCart}

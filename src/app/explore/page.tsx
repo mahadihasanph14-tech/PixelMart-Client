@@ -8,6 +8,8 @@ import {
   Package,
   RefreshCw,
   SlidersHorizontal,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 import { SiteHeader } from "@/components/site-header";
@@ -15,6 +17,8 @@ import { ProductCard, ProductPreview } from "@/components/product-card";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+const PRODUCTS_PER_PAGE = 24;
 
 type Product = ProductPreview & {
   _id: string;
@@ -36,15 +40,25 @@ function ExploreContent() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+
   const [loading, setLoading] = useState(true);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [error, setError] = useState("");
+
   const [searchInput, setSearchInput] = useState(
     searchParams.get("q") || ""
   );
 
   const query = searchParams.get("q") || "";
   const category = searchParams.get("category") || "";
+
+  const requestedPage = Number(searchParams.get("page") || "1");
+  const currentPage =
+    Number.isInteger(requestedPage) && requestedPage > 0
+      ? requestedPage
+      : 1;
 
   useEffect(() => {
     setSearchInput(query);
@@ -101,8 +115,8 @@ function ExploreContent() {
         if (query) params.set("q", query);
         if (category) params.set("category", category);
 
-        params.set("page", "1");
-        params.set("limit", "24");
+        params.set("page", String(currentPage));
+        params.set("limit", String(PRODUCTS_PER_PAGE));
 
         const response = await fetch(
           `${API_URL}/api/products?${params.toString()}`,
@@ -119,6 +133,8 @@ function ExploreContent() {
 
         if (active) {
           setProducts(result.items || []);
+          setTotalProducts(result.total || 0);
+          setTotalPages(result.totalPages || 0);
         }
       } catch (err) {
         if (active) {
@@ -129,7 +145,9 @@ function ExploreContent() {
           );
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
@@ -138,7 +156,7 @@ function ExploreContent() {
     return () => {
       active = false;
     };
-  }, [query, category]);
+  }, [query, category, currentPage]);
 
   function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -161,6 +179,19 @@ function ExploreContent() {
     if (value) params.set("category", value);
 
     params.set("page", "1");
+
+    router.push(`/explore?${params.toString()}`);
+  }
+
+  function handlePageChange(page: number) {
+    if (page < 1 || page > totalPages) return;
+
+    const params = new URLSearchParams();
+
+    if (query) params.set("q", query);
+    if (category) params.set("category", category);
+
+    params.set("page", String(page));
 
     router.push(`/explore?${params.toString()}`);
   }
@@ -270,7 +301,7 @@ function ExploreContent() {
           </div>
 
           <span className="text-sm pm-muted">
-            {products.length} products
+            {totalProducts} products
           </span>
         </div>
 
@@ -330,14 +361,79 @@ function ExploreContent() {
             )}
           </div>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {products.map((product) => (
-              <ProductCard
-                key={product._id}
-                product={product}
-              />
-            ))}
-          </div>
+          <>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {products.map((product) => (
+                <ProductCard
+                  key={product._id}
+                  product={product}
+                />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="mt-12 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={currentPage <= 1}
+                  className="flex h-10 items-center gap-1 rounded-lg border px-3 text-sm font-semibold transition hover:border-blue-500 hover:text-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  <ChevronLeft size={17} />
+                  Previous
+                </button>
+
+                {Array.from(
+                  { length: totalPages },
+                  (_, index) => index + 1
+                ).map((page) => (
+                  <button
+                    key={page}
+                    type="button"
+                    onClick={() => handlePageChange(page)}
+                    aria-current={
+                      currentPage === page ? "page" : undefined
+                    }
+                    className={`h-10 min-w-10 rounded-lg border px-3 text-sm font-bold transition ${
+                      currentPage === page
+                        ? "border-blue-500 bg-blue-500 text-white"
+                        : "hover:border-blue-500 hover:text-blue-500"
+                    }`}
+                    style={
+                      currentPage === page
+                        ? undefined
+                        : { borderColor: "var(--border)" }
+                    }
+                  >
+                    {page}
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={currentPage >= totalPages}
+                  className="flex h-10 items-center gap-1 rounded-lg border px-3 text-sm font-semibold transition hover:border-blue-500 hover:text-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  Next
+                  <ChevronRight size={17} />
+                </button>
+              </div>
+            )}
+
+            <p className="mt-4 text-center text-sm pm-muted">
+              Showing {(currentPage - 1) * PRODUCTS_PER_PAGE + 1}
+              {" - "}
+              {Math.min(
+                currentPage * PRODUCTS_PER_PAGE,
+                totalProducts
+              )}
+              {" of "}
+              {totalProducts} products
+            </p>
+          </>
         )}
       </main>
     </>
