@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -20,6 +19,7 @@ type OrderItem = {
   price: number;
   quantity: number;
   sellerId: string;
+  status?: string;
 };
 
 type Order = {
@@ -89,6 +89,14 @@ export default function SellerOrdersPage() {
     loadOrders();
   }, [loadOrders]);
 
+  function getSellerStatus(order: Order) {
+    const itemStatuses = [
+      ...new Set(order.items.map((item) => item.status || "Pending")),
+    ];
+
+    return itemStatuses.length === 1 ? itemStatuses[0] : "Mixed";
+  }
+
   async function updateStatus(orderId: string, status: string) {
     try {
       setUpdatingId(orderId);
@@ -122,12 +130,18 @@ export default function SellerOrdersPage() {
       setOrders((previous) =>
         previous.map((order) =>
           order._id === orderId
-            ? { ...order, orderStatus: status }
+            ? {
+                ...order,
+                items: order.items.map((item) => ({
+                  ...item,
+                  status,
+                })),
+              }
             : order
         )
       );
 
-      toast.success("Order status updated.");
+      toast.success("Your product order status updated.");
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -161,8 +175,12 @@ export default function SellerOrdersPage() {
         item.name.toLowerCase().includes(search.toLowerCase())
       );
 
+    const sellerStatus = getSellerStatus(order);
+
     const matchesFilter =
-      filter === "All" || order.orderStatus === filter;
+      filter === "All" ||
+      sellerStatus === filter ||
+      (filter === "Mixed" && sellerStatus === "Mixed");
 
     return matchesSearch && matchesFilter;
   });
@@ -231,6 +249,7 @@ export default function SellerOrdersPage() {
               {status}
             </option>
           ))}
+          <option value="Mixed">Mixed</option>
         </select>
 
         <button
@@ -262,75 +281,93 @@ export default function SellerOrdersPage() {
                   <th className="px-5 py-4">Your Products</th>
                   <th className="px-5 py-4">Your Amount</th>
                   <th className="px-5 py-4">Payment</th>
-                  <th className="px-5 py-4">Order Status</th>
+                  <th className="px-5 py-4">Your Status</th>
                   <th className="px-5 py-4">Update</th>
                 </tr>
               </thead>
 
               <tbody>
-                {filteredOrders.map((order) => (
-                  <tr
-                    key={order._id}
-                    className="border-t align-top"
-                    style={{ borderColor: "var(--border)" }}
-                  >
-                    <td className="px-5 py-4 font-semibold">
-                      {order.orderNumber || order._id.slice(-8)}
-                      <p className="mt-1 text-xs pm-muted">
-                        {new Date(order.createdAt).toLocaleDateString()}
-                      </p>
-                    </td>
+                {filteredOrders.map((order) => {
+                  const sellerStatus = getSellerStatus(order);
 
-                    <td className="px-5 py-4">{order.buyerEmail}</td>
-
-                    <td className="min-w-[180px] px-5 py-4">
-                      {order.items.map((item, index) => (
-                        <p key={`${item.productId}-${index}`}>
-                          {item.name} × {item.quantity}
-                        </p>
-                      ))}
-                    </td>
-
-                    <td className="px-5 py-4 font-semibold">
-                      ${getSellerAmount(order).toFixed(2)}
-                    </td>
-
-                    <td className="px-5 py-4">
-                      {order.paymentStatus}
-                    </td>
-
-                    <td className="px-5 py-4">
-                      {order.orderStatus}
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <select
-                        value={order.orderStatus}
-                        disabled={
-                          updatingId === order._id ||
-                          order.paymentStatus !== "Paid"
-                        }
-                        onChange={(e) =>
-                          updateStatus(order._id, e.target.value)
-                        }
-                        className="min-w-[130px] rounded-lg border bg-transparent p-2 disabled:opacity-50"
-                        style={{ borderColor: "var(--border)" }}
-                      >
-                        {statuses.map((status) => (
-                          <option key={status} value={status}>
-                            {status}
-                          </option>
-                        ))}
-                      </select>
-
-                      {order.paymentStatus !== "Paid" && (
+                  return (
+                    <tr
+                      key={order._id}
+                      className="border-t align-top"
+                      style={{ borderColor: "var(--border)" }}
+                    >
+                      <td className="px-5 py-4 font-semibold">
+                        {order.orderNumber || order._id.slice(-8)}
                         <p className="mt-1 text-xs pm-muted">
-                          Awaiting payment
+                          {new Date(order.createdAt).toLocaleDateString()}
                         </p>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+
+                      <td className="px-5 py-4">{order.buyerEmail}</td>
+
+                      <td className="min-w-[180px] px-5 py-4">
+                        {order.items.map((item, index) => (
+                          <div
+                            key={`${item.productId}-${index}`}
+                            className="mb-2"
+                          >
+                            <p>
+                              {item.name} × {item.quantity}
+                            </p>
+                            <p className="text-xs pm-muted">
+                              Status: {item.status || "Pending"}
+                            </p>
+                          </div>
+                        ))}
+                      </td>
+
+                      <td className="px-5 py-4 font-semibold">
+                        ${getSellerAmount(order).toFixed(2)}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        {order.paymentStatus}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        {sellerStatus}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <select
+                          value={sellerStatus === "Mixed" ? "" : sellerStatus}
+                          disabled={
+                            updatingId === order._id ||
+                            order.paymentStatus !== "Paid"
+                          }
+                          onChange={(e) =>
+                            updateStatus(order._id, e.target.value)
+                          }
+                          className="min-w-[130px] rounded-lg border bg-transparent p-2 disabled:opacity-50"
+                          style={{ borderColor: "var(--border)" }}
+                        >
+                          {sellerStatus === "Mixed" && (
+                            <option value="" disabled>
+                              Mixed statuses
+                            </option>
+                          )}
+
+                          {statuses.map((status) => (
+                            <option key={status} value={status}>
+                              {status}
+                            </option>
+                          ))}
+                        </select>
+
+                        {order.paymentStatus !== "Paid" && (
+                          <p className="mt-1 text-xs pm-muted">
+                            Awaiting payment
+                          </p>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

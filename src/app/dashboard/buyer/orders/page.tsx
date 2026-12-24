@@ -14,6 +14,7 @@ type OrderItem = {
   quantity: number;
   price: number;
   sellerId: string;
+  status?: string;
 };
 
 type Order = {
@@ -91,8 +92,11 @@ export default function BuyerOrdersPage() {
       case "pending":
       case "processing":
         return "bg-yellow-100 text-yellow-700";
+      case "shipped":
+        return "bg-blue-100 text-blue-700";
       case "cancelled":
       case "failed":
+      case "refunded":
         return "bg-red-100 text-red-700";
       default:
         return "bg-gray-100 text-gray-700";
@@ -222,7 +226,7 @@ export default function BuyerOrdersPage() {
           <div>
             <h2 className="text-lg font-semibold">Purchase History</h2>
             <p className="text-sm text-muted-foreground">
-              Your recent orders and payment information.
+              Track your order and individual product delivery statuses.
             </p>
           </div>
 
@@ -253,15 +257,15 @@ export default function BuyerOrdersPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1050px] text-left text-sm">
+            <table className="w-full min-w-[1100px] text-left text-sm">
               <thead>
                 <tr className="border-b text-muted-foreground">
                   <th className="px-3 py-3">Order ID</th>
-                  <th className="px-3 py-3">Products</th>
+                  <th className="px-3 py-3">Products & Status</th>
                   <th className="px-3 py-3">Quantity</th>
                   <th className="px-3 py-3">Total</th>
                   <th className="px-3 py-3">Payment</th>
-                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3">Overall Status</th>
                   <th className="px-3 py-3">Date</th>
                   <th className="px-3 py-3">Review</th>
                 </tr>
@@ -270,9 +274,6 @@ export default function BuyerOrdersPage() {
               <tbody>
                 {orders.map((order) => {
                   const items = order.items || [];
-                  const productNames = items
-                    .map((item) => item.name || "Product")
-                    .join(", ");
 
                   const quantity = items.reduce(
                     (total, item) => total + (item.quantity || 0),
@@ -288,8 +289,27 @@ export default function BuyerOrdersPage() {
                         {order.orderNumber || order._id.slice(-8)}
                       </td>
 
-                      <td className="max-w-[220px] truncate px-3 py-4">
-                        {productNames || "—"}
+                      <td className="min-w-[240px] px-3 py-4">
+                        <div className="space-y-3">
+                          {items.map((item, index) => (
+                            <div
+                              key={`${item.productId || item.name}-${index}`}
+                              className="space-y-1"
+                            >
+                              <p className="font-medium">
+                                {item.name || "Product"} × {item.quantity}
+                              </p>
+
+                              <span
+                                className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${getStatusClass(
+                                  item.status || "Pending"
+                                )}`}
+                              >
+                                {item.status || "Pending"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
                       </td>
 
                       <td className="px-3 py-4">{quantity}</td>

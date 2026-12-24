@@ -6,6 +6,16 @@ import { authClient } from "@/lib/auth-client";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+interface OrderItem {
+  productId?: string;
+  productName?: string;
+  name?: string;
+  sellerId?: string;
+  price: number;
+  quantity: number;
+  status?: string;
+}
+
 interface Order {
   _id: string;
   orderNumber?: string;
@@ -13,14 +23,8 @@ interface Order {
   buyerName?: string;
   totalAmount: number;
   paymentStatus: string;
-  status: string;
-  items?: {
-    productId?: string;
-    productName?: string;
-    name?: string;
-    price: number;
-    quantity: number;
-  }[];
+  orderStatus: string;
+  items?: OrderItem[];
   createdAt?: string;
 }
 
@@ -50,6 +54,10 @@ export default function AdminOrdersPage() {
       const tokenResult = await authClient.token();
       const token = tokenResult.data?.token;
 
+      if (!token) {
+        throw new Error("Please login again.");
+      }
+
       const params = new URLSearchParams({
         search,
         status,
@@ -64,6 +72,7 @@ export default function AdminOrdersPage() {
           headers: {
             Authorization: `Bearer ${token}`,
           },
+          cache: "no-store",
         }
       );
 
@@ -73,7 +82,7 @@ export default function AdminOrdersPage() {
         throw new Error(result.message || "Failed to load orders");
       }
 
-      setOrders(result.orders || []);
+      setOrders(Array.isArray(result.orders) ? result.orders : []);
       setTotalPages(result.pagination?.totalPages || 1);
     } catch (error) {
       alert(error instanceof Error ? error.message : "Failed to load orders");
@@ -88,7 +97,7 @@ export default function AdminOrdersPage() {
   }, [getOrders]);
 
   async function updateStatus(order: Order, newStatus: string) {
-    if (!window.confirm(`Change order status to ${newStatus}?`)) {
+    if (!window.confirm(`Change all order item statuses to ${newStatus}?`)) {
       return;
     }
 
@@ -97,6 +106,10 @@ export default function AdminOrdersPage() {
 
       const tokenResult = await authClient.token();
       const token = tokenResult.data?.token;
+
+      if (!token) {
+        throw new Error("Please login again.");
+      }
 
       const response = await fetch(
         `${API_URL}/api/admin/orders/${order._id}/status`,
@@ -124,6 +137,26 @@ export default function AdminOrdersPage() {
       setUpdating("");
     }
   }
+
+  const getStatusClass = (value: string) => {
+    switch (value?.toLowerCase()) {
+      case "paid":
+      case "completed":
+      case "delivered":
+        return "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300";
+      case "pending":
+      case "processing":
+        return "bg-yellow-100 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300";
+      case "shipped":
+        return "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300";
+      case "cancelled":
+      case "failed":
+      case "refunded":
+        return "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300";
+      default:
+        return "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300";
+    }
+  };
 
   const inputClass =
     "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white";
@@ -206,7 +239,7 @@ export default function AdminOrdersPage() {
                   <th className="px-5 py-3">Buyer</th>
                   <th className="px-5 py-3">Amount</th>
                   <th className="px-5 py-3">Payment</th>
-                  <th className="px-5 py-3">Order Status</th>
+                  <th className="px-5 py-3">Overall Status</th>
                   <th className="px-5 py-3">Date</th>
                   <th className="px-5 py-3">Action</th>
                 </tr>
@@ -228,14 +261,22 @@ export default function AdminOrdersPage() {
                     </td>
 
                     <td className="px-5 py-4">
-                      <span className="rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs ${getStatusClass(
+                          order.paymentStatus
+                        )}`}
+                      >
                         {order.paymentStatus}
                       </span>
                     </td>
 
                     <td className="px-5 py-4">
-                      <span className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300">
-                        {order.status}
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs ${getStatusClass(
+                          order.orderStatus
+                        )}`}
+                      >
+                        {order.orderStatus}
                       </span>
                     </td>
 
@@ -324,6 +365,13 @@ export default function AdminOrdersPage() {
               </div>
 
               <div>
+                <p className="text-xs text-gray-500">Overall Order Status</p>
+                <p className="font-medium text-gray-900 dark:text-white">
+                  {selectedOrder.orderStatus}
+                </p>
+              </div>
+
+              <div>
                 <p className="text-xs text-gray-500">Total Amount</p>
                 <p className="font-medium text-gray-900 dark:text-white">
                   ${Number(selectedOrder.totalAmount || 0).toFixed(2)}
@@ -339,35 +387,47 @@ export default function AdminOrdersPage() {
               {selectedOrder.items?.map((item, index) => (
                 <div
                   key={item.productId || index}
-                  className="flex items-center justify-between rounded-lg bg-gray-50 p-3 dark:bg-gray-800"
+                  className="flex items-center justify-between gap-4 rounded-lg bg-gray-50 p-3 dark:bg-gray-800"
                 >
                   <div>
                     <p className="font-medium text-gray-900 dark:text-white">
                       {item.productName || item.name || "Product"}
                     </p>
+
                     <p className="text-xs text-gray-500">
-                      Quantity: {item.quantity}
+                      Seller: {item.sellerId || "Unknown"} · Quantity:{" "}
+                      {item.quantity}
                     </p>
+
+                    <span
+                      className={`mt-2 inline-block rounded-full px-2.5 py-1 text-xs ${getStatusClass(
+                        item.status || "Pending"
+                      )}`}
+                    >
+                      {item.status || "Pending"}
+                    </span>
                   </div>
 
-                  <p className="font-medium text-gray-900 dark:text-white">
+                  <p className="whitespace-nowrap font-medium text-gray-900 dark:text-white">
                     ${(item.price * item.quantity).toFixed(2)}
                   </p>
                 </div>
               ))}
 
               {!selectedOrder.items?.length && (
-                <p className="text-sm text-gray-500">No item details available.</p>
+                <p className="text-sm text-gray-500">
+                  No item details available.
+                </p>
               )}
             </div>
 
             <div className="mt-6">
               <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Update Order Status
+                Update All Order Item Statuses
               </label>
 
               <select
-                value={selectedOrder.status}
+                value={selectedOrder.orderStatus}
                 disabled={updating === selectedOrder._id}
                 onChange={(e) =>
                   updateStatus(selectedOrder, e.target.value)
