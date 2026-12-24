@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { ProductCard, type ProductPreview } from "@/components/product-card";
+import { AIProductSearch } from "@/components/ai-product-search";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -42,12 +43,9 @@ export default function HomePage() {
         setLoading(true);
         setError("");
 
-        const response = await fetch(
-          `${API_URL}/api/products?limit=3&page=1`,
-          {
-            cache: "no-store",
-          },
-        );
+        const response = await fetch(`${API_URL}/api/products?limit=3&page=1`, {
+          cache: "no-store",
+        });
 
         if (!response.ok) {
           throw new Error("Failed to load featured products.");
@@ -57,13 +55,21 @@ export default function HomePage() {
 
         const productList = Array.isArray(result)
           ? result
-          : Array.isArray(result.products)
-            ? result.products
-            : Array.isArray(result.data)
-              ? result.data
-              : Array.isArray(result.data?.products)
-                ? result.data.products
-                : [];
+          : Array.isArray(result.items)
+            ? result.items
+            : Array.isArray(result.products)
+              ? result.products
+              : Array.isArray(result.data)
+                ? result.data
+                : Array.isArray(result.data?.items)
+                  ? result.data.items
+                  : Array.isArray(result.data?.products)
+                    ? result.data.products
+                    : [];
+
+        if (active) {
+          setProducts(productList.slice(0, 3));
+        }
 
         if (active) {
           setProducts(productList.slice(0, 3));
@@ -182,7 +188,7 @@ export default function HomePage() {
 
               <div className="pm-card p-5">
                 <Layers3 className="text-blue-500" />
-                <div className="mt-4 text-2xl font-black">60+</div>
+                <div className="mt-4 text-2xl font-black">100+</div>
                 <div className="text-xs pm-muted">Digital products</div>
               </div>
 
@@ -223,9 +229,7 @@ export default function HomePage() {
                 Curated for creators
               </p>
 
-              <h2 className="mt-2 text-3xl font-black">
-                Featured products
-              </h2>
+              <h2 className="mt-2 text-3xl font-black">Featured products</h2>
 
               <p className="mt-2 pm-muted">
                 Discover digital products from PixelMart creators.
@@ -255,6 +259,8 @@ export default function HomePage() {
             </div>
           )}
         </section>
+
+        <AIProductSearch />
 
         <section className="py-16" style={{ background: "var(--surface)" }}>
           <div className="container-pm">
@@ -291,9 +297,7 @@ export default function HomePage() {
 
                   <h3 className="mt-5 text-lg font-bold">{item.title}</h3>
 
-                  <p className="mt-2 text-sm leading-6 pm-muted">
-                    {item.desc}
-                  </p>
+                  <p className="mt-2 text-sm leading-6 pm-muted">{item.desc}</p>
                 </div>
               ))}
             </div>
