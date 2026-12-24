@@ -242,17 +242,7 @@ export default function HomePage() {
           </div>
         </section>
       </main>
-      <footer
-        className="border-t py-8"
-        style={{ borderColor: "var(--border)" }}
-      >
-        <div className="container-pm flex flex-col justify-between gap-3 text-sm pm-muted sm:flex-row">
-          <span>
-            © {new Date().getFullYear()} PixelMart. Digital marketplace.
-          </span>
-          <span>Built for creators, designed for discovery.</span>
-        </div>
-      </footer>
+
     </>
   );
 }

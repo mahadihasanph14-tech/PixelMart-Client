@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ShoppingBag,
   LayoutDashboard,
@@ -44,7 +45,6 @@ export function SiteHeader() {
         Authorization: `Bearer ${token}`,
       };
 
-      // Load cart count
       const cartResponse = await fetch(`${API_URL}/api/cart`, {
         headers,
         cache: "no-store",
@@ -67,7 +67,6 @@ export function SiteHeader() {
         }
       }
 
-      // Load unread notifications
       const notificationResponse = await fetch(`${API_URL}/api/notifications`, {
         headers,
         cache: "no-store",
@@ -90,7 +89,6 @@ export function SiteHeader() {
 
     if (!session?.user) return;
 
-    // Refresh notification and cart counts periodically.
     const interval = setInterval(loadHeaderData, 30000);
 
     return () => clearInterval(interval);
@@ -116,19 +114,18 @@ export function SiteHeader() {
     >
       <div className="container-pm flex h-[76px] items-center justify-between gap-5">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-500 text-xl font-black text-white">
-            P
-          </span>
+        <Link href="/" className="flex shrink-0 items-center gap-2.5">
+          <Image
+            src="/pixelmart-logo.png"
+            alt="PixelMart"
+            width={44}
+            height={44}
+            priority
+            className="h-10 w-10 rounded-lg border border-teal-400/70 object-cover p-0.5"
+          />
 
-          <span>
-            <span className="block text-lg font-extrabold tracking-tight">
-              PixelMart
-            </span>
-
-            <span className="block text-[10px] tracking-[.24em] pm-muted">
-              DIGITAL MARKETPLACE
-            </span>
+          <span className="text-xl font-bold tracking-tight text-[var(--foreground)]">
+            Pixel<span className="text-teal-500">Mart</span>
           </span>
         </Link>
 
@@ -150,7 +147,7 @@ export function SiteHeader() {
                 href="/dashboard/notifications"
                 aria-label="Notifications"
                 title="Notifications"
-                className="relative grid h-10 w-10 place-items-center rounded-xl border transition hover:bg-blue-500/10"
+                className="relative grid h-10 w-10 place-items-center rounded-xl border transition hover:bg-teal-500/10"
                 style={{ borderColor: "var(--border)" }}
               >
                 <Bell size={19} />
@@ -167,13 +164,13 @@ export function SiteHeader() {
                 href="/dashboard/buyer/cart"
                 aria-label="Shopping Cart"
                 title="Shopping Cart"
-                className="relative grid h-10 w-10 place-items-center rounded-xl border transition hover:bg-blue-500/10"
+                className="relative grid h-10 w-10 place-items-center rounded-xl border transition hover:bg-teal-500/10"
                 style={{ borderColor: "var(--border)" }}
               >
                 <ShoppingCart size={19} />
 
                 {cartCount > 0 && (
-                  <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white">
+                  <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-teal-600 px-1 text-[10px] font-bold text-white">
                     {cartCount > 99 ? "99+" : cartCount}
                   </span>
                 )}
