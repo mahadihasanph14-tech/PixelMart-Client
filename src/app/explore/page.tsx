@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
@@ -30,7 +30,7 @@ interface Category {
   slug: string;
 }
 
-export default function ExplorePage() {
+function ExploreContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -46,12 +46,10 @@ export default function ExplorePage() {
   const query = searchParams.get("q") || "";
   const category = searchParams.get("category") || "";
 
-  // Keep search input synchronized with URL.
   useEffect(() => {
     setSearchInput(query);
   }, [query]);
 
-  // Load active categories from backend.
   useEffect(() => {
     let active = true;
 
@@ -90,7 +88,6 @@ export default function ExplorePage() {
     };
   }, []);
 
-  // Load products using backend search and category filters.
   useEffect(() => {
     let active = true;
 
@@ -143,12 +140,10 @@ export default function ExplorePage() {
     };
   }, [query, category]);
 
-  // Search products while preserving selected category.
   function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const params = new URLSearchParams();
-
     const search = searchInput.trim();
 
     if (search) params.set("q", search);
@@ -159,7 +154,6 @@ export default function ExplorePage() {
     router.push(`/explore?${params.toString()}`);
   }
 
-  // Change category and reset pagination.
   function handleCategoryChange(value: string) {
     const params = new URLSearchParams();
 
@@ -171,7 +165,6 @@ export default function ExplorePage() {
     router.push(`/explore?${params.toString()}`);
   }
 
-  // Clear search and category filters.
   function clearFilters() {
     setSearchInput("");
     router.push("/explore");
@@ -182,7 +175,6 @@ export default function ExplorePage() {
       <SiteHeader />
 
       <main className="container-pm min-h-[75vh] py-14">
-        {/* Heading */}
         <p className="text-xs font-bold uppercase tracking-[.2em] text-blue-500">
           Marketplace
         </p>
@@ -195,7 +187,6 @@ export default function ExplorePage() {
           Discover digital assets made by independent creators.
         </p>
 
-        {/* Search */}
         <form
           onSubmit={handleSearch}
           className="pm-card mt-8 flex max-w-2xl items-center gap-3 p-2"
@@ -215,7 +206,6 @@ export default function ExplorePage() {
           </button>
         </form>
 
-        {/* Category Filter */}
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <SlidersHorizontal size={18} className="text-blue-500" />
@@ -262,7 +252,6 @@ export default function ExplorePage() {
           )}
         </div>
 
-        {/* Results Heading */}
         <div className="mb-5 mt-10 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold">
@@ -285,7 +274,6 @@ export default function ExplorePage() {
           </span>
         </div>
 
-        {/* Loading */}
         {loading ? (
           <div className="grid min-h-48 place-items-center">
             <RefreshCw
@@ -307,7 +295,6 @@ export default function ExplorePage() {
             </button>
           </div>
         ) : products.length === 0 ? (
-          /* Empty State */
           <div className="pm-card py-16 text-center">
             <Package
               className="mx-auto text-blue-500"
@@ -343,7 +330,6 @@ export default function ExplorePage() {
             )}
           </div>
         ) : (
-          /* Product Grid */
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {products.map((product) => (
               <ProductCard
@@ -355,5 +341,22 @@ export default function ExplorePage() {
         )}
       </main>
     </>
+  );
+}
+
+export default function ExplorePage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="container-pm grid min-h-[75vh] place-items-center">
+          <RefreshCw
+            className="animate-spin text-blue-500"
+            size={30}
+          />
+        </main>
+      }
+    >
+      <ExploreContent />
+    </Suspense>
   );
 }
