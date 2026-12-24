@@ -118,10 +118,10 @@ export function SiteHeader() {
           <Image
             src="/pixelmart-logo.png"
             alt="PixelMart"
-            width={44}
-            height={44}
+            width={64}
+            height={64}
             priority
-            className="h-10 w-10 rounded-lg border border-teal-400/70 object-cover p-0.5"
+            className="h-12 w-12 rounded-lg border border-teal-400/70 object-cover p-0.5"
           />
 
           <span className="text-xl font-bold tracking-tight text-[var(--foreground)]">
