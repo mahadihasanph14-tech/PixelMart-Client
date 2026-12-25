@@ -77,7 +77,7 @@ export function HeroProductShowcase() {
 
     const timer = setInterval(() => {
       setActiveIndex((current) => (current + 1) % products.length);
-    }, 13000);
+    }, 7000);
 
     return () => clearInterval(timer);
   }, [products.length]);
