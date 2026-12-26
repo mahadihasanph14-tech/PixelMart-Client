@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
   ShoppingBag,
-  LayoutDashboard,
   LogOut,
   ShoppingCart,
   Bell,
+  ChevronDown,
+  UserCircle,
+  LayoutDashboard,
+  User,
 } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
 import { authClient } from "@/lib/auth-client";
@@ -16,18 +19,29 @@ import { useRouter } from "next/navigation";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+type ProfileData = {
+  name?: string;
+  email?: string;
+  image?: string;
+  role?: string;
+};
+
 export function SiteHeader() {
   const router = useRouter();
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const { data: session, isPending } = authClient.useSession();
 
   const [cartCount, setCartCount] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const loadHeaderData = useCallback(async () => {
     if (!session?.user) {
       setCartCount(0);
       setUnreadCount(0);
+      setProfile(null);
       return;
     }
 
@@ -35,42 +49,43 @@ export function SiteHeader() {
       const tokenResult = await authClient.token();
       const token = tokenResult.data?.token;
 
-      if (!token) {
-        setCartCount(0);
-        setUnreadCount(0);
-        return;
-      }
+      if (!token) return;
 
       const headers = {
         Authorization: `Bearer ${token}`,
       };
 
-      const cartResponse = await fetch(`${API_URL}/api/cart`, {
-        headers,
-        cache: "no-store",
-      });
+      const [cartResponse, notificationResponse, profileResponse] =
+        await Promise.all([
+          fetch(`${API_URL}/api/cart`, {
+            headers,
+            cache: "no-store",
+          }),
+          fetch(`${API_URL}/api/notifications`, {
+            headers,
+            cache: "no-store",
+          }),
+          fetch(`${API_URL}/api/users/me`, {
+            headers,
+            cache: "no-store",
+          }),
+        ]);
 
       if (cartResponse.ok) {
         const result = await cartResponse.json();
-
         const items =
           result.cart?.items ?? result.data?.items ?? result.items ?? [];
 
         if (Array.isArray(items)) {
-          const count = items.reduce(
-            (total: number, item: { quantity?: number }) =>
-              total + (Number(item.quantity) || 0),
-            0,
+          setCartCount(
+            items.reduce(
+              (total: number, item: { quantity?: number }) =>
+                total + (Number(item.quantity) || 0),
+              0,
+            ),
           );
-
-          setCartCount(count);
         }
       }
-
-      const notificationResponse = await fetch(`${API_URL}/api/notifications`, {
-        headers,
-        cache: "no-store",
-      });
 
       if (notificationResponse.ok) {
         const result = await notificationResponse.json();
@@ -79,8 +94,24 @@ export function SiteHeader() {
           setUnreadCount(Number(result.unreadCount) || 0);
         }
       }
+
+      if (profileResponse.ok) {
+        const result = await profileResponse.json();
+
+        const user =
+          result.user ?? result.data?.user ?? result.data ?? result.profile;
+
+        if (user) {
+          setProfile({
+            name: user.name,
+            email: user.email,
+            image: user.image,
+            role: user.role,
+          });
+        }
+      }
     } catch {
-      // Header counters are optional.
+      // Header data is optional.
     }
   }, [session?.user]);
 
@@ -91,18 +122,79 @@ export function SiteHeader() {
 
     const interval = setInterval(loadHeaderData, 30000);
 
-    return () => clearInterval(interval);
+    const handleProfileUpdate = () => {
+      loadHeaderData();
+    };
+
+    window.addEventListener("pixelmart-profile-updated", handleProfileUpdate);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener(
+        "pixelmart-profile-updated",
+        handleProfileUpdate,
+      );
+    };
   }, [loadHeaderData, session?.user]);
 
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setDropdownOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
   async function handleSignOut() {
+    setDropdownOpen(false);
     await authClient.signOut();
 
     setCartCount(0);
     setUnreadCount(0);
+    setProfile(null);
 
     router.refresh();
     router.push("/login");
   }
+
+  const role = (
+    profile?.role ||
+    (session?.user as { role?: string } | undefined)?.role ||
+    "Buyer"
+  ).toLowerCase();
+
+  const dashboardHref = "/dashboard";
+
+  const profileHref =
+    role === "seller"
+      ? "/dashboard/seller/profile"
+      : role === "admin"
+        ? "/dashboard/admin/profile"
+        : "/dashboard/buyer/profile";
+
+  const displayName =
+    profile?.name || session?.user?.name || "My Account";
+
+  const profileImage = profile?.image || session?.user?.image || "";
+
+  const initial = displayName.charAt(0).toUpperCase();
 
   return (
     <header
@@ -113,7 +205,6 @@ export function SiteHeader() {
       }}
     >
       <div className="container-pm flex h-[76px] items-center justify-between gap-5">
-        {/* Logo */}
         <Link href="/" className="flex shrink-0 items-center gap-2.5">
           <Image
             src="/pixelmart-logo.png"
@@ -129,20 +220,17 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        {/* Navigation */}
         <nav className="hidden items-center gap-7 text-sm font-semibold md:flex">
           <Link href="/">Home</Link>
           <Link href="/explore">Explore Products</Link>
           <Link href="/become-a-seller">Become a Seller</Link>
         </nav>
 
-        {/* Actions */}
         <div className="flex items-center gap-2">
           <ThemeToggle />
 
           {!isPending && session?.user ? (
             <>
-              {/* Notifications */}
               <Link
                 href="/dashboard/notifications"
                 aria-label="Notifications"
@@ -159,7 +247,6 @@ export function SiteHeader() {
                 )}
               </Link>
 
-              {/* Shopping Cart */}
               <Link
                 href="/dashboard/buyer/cart"
                 aria-label="Shopping Cart"
@@ -176,23 +263,103 @@ export function SiteHeader() {
                 )}
               </Link>
 
-              {/* Dashboard */}
-              <Link
-                href="/dashboard"
-                className="pm-outline inline-flex items-center gap-2 text-sm"
-              >
-                <LayoutDashboard size={15} />
-                <span className="hidden sm:inline">Dashboard</span>
-              </Link>
+              <div className="relative" ref={dropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setDropdownOpen((open) => !open)}
+                  aria-expanded={dropdownOpen}
+                  aria-label="Open profile menu"
+                  className="flex items-center gap-2 rounded-full border p-1.5 transition hover:bg-teal-500/10"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  {profileImage ? (
+                    <img
+                      src={profileImage}
+                      alt={displayName}
+                      className="h-9 w-9 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-blue-600 to-teal-500 text-sm font-bold text-white">
+                      {initial}
+                    </div>
+                  )}
 
-              {/* Sign Out */}
-              <button
-                onClick={handleSignOut}
-                className="pm-button inline-flex items-center gap-2 text-sm"
-              >
-                <LogOut size={15} />
-                <span className="hidden sm:inline">Sign Out</span>
-              </button>
+                  <ChevronDown
+                    size={16}
+                    className={`hidden transition-transform sm:block ${
+                      dropdownOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {dropdownOpen && (
+                  <div
+                    className="absolute right-0 top-full mt-3 w-64 overflow-hidden rounded-2xl border shadow-xl"
+                    style={{
+                      background: "var(--surface)",
+                      borderColor: "var(--border)",
+                    }}
+                  >
+                    <div
+                      className="flex items-center gap-3 border-b p-4"
+                      style={{ borderColor: "var(--border)" }}
+                    >
+                      {profileImage ? (
+                        <img
+                          src={profileImage}
+                          alt={displayName}
+                          className="h-12 w-12 rounded-full object-cover"
+                        />
+                      ) : (
+                        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-600 to-teal-500 text-lg font-bold text-white">
+                          {initial}
+                        </div>
+                      )}
+
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold">
+                          {displayName}
+                        </p>
+                        <p className="truncate text-xs text-[var(--muted)]">
+                          {profile?.email || session.user.email}
+                        </p>
+                        <p className="mt-1 text-xs font-semibold capitalize text-teal-500">
+                          {role}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1 p-2">
+                      <Link
+                        href={profileHref}
+                        onClick={() => setDropdownOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition hover:bg-teal-500/10"
+                      >
+                        <User size={17} />
+                        My Profile
+                      </Link>
+
+                      <Link
+                        href={dashboardHref}
+                        onClick={() => setDropdownOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition hover:bg-teal-500/10"
+                      >
+                        <LayoutDashboard size={17} />
+                        Dashboard
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={handleSignOut}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-red-500 transition hover:bg-red-500/10"
+                      >
+                        <LogOut size={17} />
+                        Sign Out
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </>
           ) : !isPending ? (
             <>
