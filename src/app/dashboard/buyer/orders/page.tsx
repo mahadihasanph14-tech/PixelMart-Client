@@ -182,6 +182,27 @@ export default function BuyerOrdersPage() {
     ["completed", "delivered"].includes(order.orderStatus?.toLowerCase())
   ).length;
 
+  const recentOrderRows = orders.slice(0, 5).map((order) => {
+    const items = order.items || [];
+
+    const quantity = items.reduce(
+      (total, item) => total + (item.quantity || 0),
+      0
+    );
+
+    return [
+      order.orderNumber || order._id.slice(-8),
+      items.map((item) => item.name).join(", ") || "—",
+      quantity,
+      `$${Number(order.totalAmount || 0).toFixed(2)}`,
+      order.paymentStatus || "Unknown",
+      order.orderStatus || "Unknown",
+      order.createdAt
+        ? new Date(order.createdAt).toLocaleDateString()
+        : "—",
+    ];
+  });
+
   return (
     <div className="space-y-6">
       <DashboardSection
@@ -218,7 +239,8 @@ export default function BuyerOrdersPage() {
           "Status",
           "Date",
         ]}
-        emptyMessage="No orders found."
+        rows={recentOrderRows}
+        emptyMessage={loading ? "Loading orders..." : "No orders found."}
       />
 
       <div className="rounded-xl border bg-card p-5">
@@ -249,7 +271,7 @@ export default function BuyerOrdersPage() {
               You haven't purchased anything yet.
             </p>
             <Link
-              href="/products"
+              href="/explore"
               className="inline-block rounded-lg bg-primary px-5 py-2 text-sm text-primary-foreground"
             >
               Explore Products
