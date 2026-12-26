@@ -30,18 +30,18 @@ const menus = {
   ],
 
   Admin: [
-    
-    { name: "Overview", href: "/dashboard" },
-    { name: "User Management", href: "/dashboard/admin/users" },
-    { name: "Product Management", href: "/dashboard/admin/products" },
-    { name: "Categories Management", href: "/dashboard/admin/categories" },
-    { name: "Order Management", href: "/dashboard/admin/orders" },
-    { name: "Payment Management", href: "/dashboard/admin/payments" },
-    { name: "Coupon Management", href: "/dashboard/admin/coupons" },
-    { name: "Review Management", href: "/dashboard/admin/reviews" },
-    { name: "Seller Applications", href: "/dashboard/admin/applications" },
-    { name: "Analytics", href: "/dashboard/admin/analytics" },
-  ],
+  { name: "Overview", href: "/dashboard" },
+  { name: "My Profile", href: "/dashboard/admin/profile" },
+  { name: "User Management", href: "/dashboard/admin/users" },
+  { name: "Product Management", href: "/dashboard/admin/products" },
+  { name: "Categories Management", href: "/dashboard/admin/categories" },
+  { name: "Order Management", href: "/dashboard/admin/orders" },
+  { name: "Payment Management", href: "/dashboard/admin/payments" },
+  { name: "Coupon Management", href: "/dashboard/admin/coupons" },
+  { name: "Review Management", href: "/dashboard/admin/reviews" },
+  { name: "Seller Applications", href: "/dashboard/admin/applications" },
+  { name: "Analytics", href: "/dashboard/admin/analytics" },
+],
 };
 
 export default function DashboardLayout({
