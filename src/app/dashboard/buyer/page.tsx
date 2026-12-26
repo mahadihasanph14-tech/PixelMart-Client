@@ -39,22 +39,24 @@ type Order = {
 };
 
 type MonthlySpending = {
-  _id: {
-    year: number;
-    month: number;
-  };
+  _id?: {
+    year?: number;
+    month?: number;
+  } | null;
+  month?: string;
+  year?: number;
   spending: number;
   orders: number;
 };
 
 type CategorySpending = {
-  _id: string;
+  _id?: string;
   spending: number;
   items: number;
 };
 
 type OrderStatus = {
-  _id: string;
+  _id?: string;
   count: number;
 };
 
@@ -84,6 +86,10 @@ const formatMoney = (amount: number) =>
   `$${Number(amount || 0).toFixed(2)}`;
 
 function getMonthName(month: number) {
+  if (!Number.isInteger(month) || month < 1 || month > 12) {
+    return "";
+  }
+
   return new Date(2000, month - 1, 1).toLocaleString("en-US", {
     month: "short",
   });
@@ -111,51 +117,40 @@ export default function BuyerDashboard() {
         Authorization: `Bearer ${token}`,
       };
 
-      const [
-        ordersResponse,
-        wishlistResponse,
-        analyticsResponse,
-      ] = await Promise.all([
-        fetch(`${API_URL}/api/orders/my`, {
-          headers,
-          cache: "no-store",
-        }),
-        fetch(`${API_URL}/api/wishlist`, {
-          headers,
-          cache: "no-store",
-        }),
-        fetch(`${API_URL}/api/analytics/buyer`, {
-          headers,
-          cache: "no-store",
-        }),
-      ]);
+      const [ordersResponse, wishlistResponse, analyticsResponse] =
+        await Promise.all([
+          fetch(`${API_URL}/api/orders/my`, {
+            headers,
+            cache: "no-store",
+          }),
+          fetch(`${API_URL}/api/wishlist`, {
+            headers,
+            cache: "no-store",
+          }),
+          fetch(`${API_URL}/api/analytics/buyer`, {
+            headers,
+            cache: "no-store",
+          }),
+        ]);
 
       const ordersResult = await ordersResponse.json();
       const wishlistResult = await wishlistResponse.json();
       const analyticsResult = await analyticsResponse.json();
 
       if (!ordersResponse.ok) {
-        throw new Error(
-          ordersResult.message || "Failed to load orders."
-        );
+        throw new Error(ordersResult.message || "Failed to load orders.");
       }
 
       if (!wishlistResponse.ok) {
-        throw new Error(
-          wishlistResult.message || "Failed to load wishlist."
-        );
+        throw new Error(wishlistResult.message || "Failed to load wishlist.");
       }
 
       if (!analyticsResponse.ok) {
-        throw new Error(
-          analyticsResult.message || "Failed to load analytics."
-        );
+        throw new Error(analyticsResult.message || "Failed to load analytics.");
       }
 
       setOrders(
-        Array.isArray(ordersResult.orders)
-          ? ordersResult.orders
-          : []
+        Array.isArray(ordersResult.orders) ? ordersResult.orders : []
       );
 
       setWishlistCount(
@@ -164,16 +159,28 @@ export default function BuyerDashboard() {
           : 0
       );
 
+      const analyticsData =
+        analyticsResult.analytics || analyticsResult.data || null;
+
       setAnalytics(
-        analyticsResult.success
-          ? analyticsResult.analytics || analyticsResult.data || null
+        analyticsResult.success && analyticsData
+          ? {
+              ...analyticsData,
+              monthlySpending: Array.isArray(analyticsData.monthlySpending)
+                ? analyticsData.monthlySpending
+                : [],
+              categorySpending: Array.isArray(analyticsData.categorySpending)
+                ? analyticsData.categorySpending
+                : [],
+              orderStatuses: Array.isArray(analyticsData.orderStatuses)
+                ? analyticsData.orderStatuses
+                : [],
+            }
           : null
       );
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong."
+        error instanceof Error ? error.message : "Something went wrong."
       );
     } finally {
       setLoading(false);
@@ -200,38 +207,52 @@ export default function BuyerDashboard() {
         (order) => order.paymentStatus?.toLowerCase() === "paid"
       )
       .reduce(
-        (total, order) =>
-          total + Number(order.totalAmount || 0),
+        (total, order) => total + Number(order.totalAmount || 0),
         0
       );
 
-  const paidOrders = analytics?.stats?.paidOrders ??
+  const paidOrders =
+    analytics?.stats?.paidOrders ??
     orders.filter(
       (order) => order.paymentStatus?.toLowerCase() === "paid"
     ).length;
 
-  const monthlySpending = (
-    analytics?.monthlySpending || []
-  ).map((item) => ({
-    month: `${getMonthName(item._id.month)} ${item._id.year}`,
-    spending: Number(item.spending || 0),
-    orders: Number(item.orders || 0),
-  }));
+  const monthlySpending = (analytics?.monthlySpending || [])
+    .filter((item) => item && Number.isFinite(Number(item.spending)))
+    .map((item) => {
+      const year = item._id?.year ?? item.year;
+      const month = item._id?.month;
 
-  const categorySpending = (
-    analytics?.categorySpending || []
-  ).map((item) => ({
-    category: item._id || "Other",
-    spending: Number(item.spending || 0),
-    items: Number(item.items || 0),
-  }));
+      const monthLabel =
+        typeof item.month === "string" && item.month
+          ? item.month
+          : month
+            ? `${getMonthName(Number(month))} ${year ?? ""}`.trim()
+            : year
+              ? String(year)
+              : "Other";
 
-  const orderStatuses = (
-    analytics?.orderStatuses || []
-  ).map((item) => ({
-    name: item._id,
-    value: Number(item.count || 0),
-  }));
+      return {
+        month: monthLabel,
+        spending: Number(item.spending || 0),
+        orders: Number(item.orders || 0),
+      };
+    });
+
+  const categorySpending = (analytics?.categorySpending || [])
+    .filter(Boolean)
+    .map((item) => ({
+      category: item._id || "Other",
+      spending: Number(item.spending || 0),
+      items: Number(item.items || 0),
+    }));
+
+  const orderStatuses = (analytics?.orderStatuses || [])
+    .filter(Boolean)
+    .map((item) => ({
+      name: item._id || "Unknown",
+      value: Number(item.count || 0),
+    }));
 
   const recentOrders = [...orders]
     .sort(
@@ -244,8 +265,7 @@ export default function BuyerDashboard() {
       const productName =
         order.items
           ?.map(
-            (item) =>
-              item.productName || item.name || "Product"
+            (item) => item.productName || item.name || "Product"
           )
           .join(", ") || "—";
 
@@ -262,7 +282,6 @@ export default function BuyerDashboard() {
 
   return (
     <div className="space-y-7">
-      {/* Main Dashboard */}
       <DashboardSection
         title="Buyer Dashboard"
         description="Welcome to your PixelMart shopping dashboard."
@@ -295,13 +314,7 @@ export default function BuyerDashboard() {
           { label: "My Reviews", href: "/dashboard/buyer/reviews" },
           { label: "My Profile", href: "/dashboard/buyer/profile" },
         ]}
-        columns={[
-          "Order ID",
-          "Product",
-          "Date",
-          "Amount",
-          "Payment",
-        ]}
+        columns={["Order ID", "Product", "Date", "Amount", "Payment"]}
         rows={loading ? [] : recentOrders}
         emptyMessage={
           loading
@@ -310,11 +323,8 @@ export default function BuyerDashboard() {
         }
       />
 
-      {/* Spending Summary */}
       <section>
-        <h2 className="mb-4 text-xl font-bold">
-          Spending Overview
-        </h2>
+        <h2 className="mb-4 text-xl font-bold">Spending Overview</h2>
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="pm-card rounded-2xl p-5">
@@ -340,23 +350,16 @@ export default function BuyerDashboard() {
           <div className="pm-card rounded-2xl p-5">
             <p className="text-sm pm-muted">Cancelled Orders</p>
             <h3 className="mt-2 text-2xl font-bold">
-              {loading
-                ? "..."
-                : analytics?.stats?.cancelledOrders ?? 0}
+              {loading ? "..." : analytics?.stats?.cancelledOrders ?? 0}
             </h3>
-            <p className="mt-1 text-xs pm-muted">
-              Orders cancelled
-            </p>
+            <p className="mt-1 text-xs pm-muted">Orders cancelled</p>
           </div>
         </div>
       </section>
 
-      {/* Monthly Spending */}
       <section className="pm-card rounded-2xl p-5">
         <div className="mb-5">
-          <h2 className="text-lg font-bold">
-            Monthly Spending Analytics
-          </h2>
+          <h2 className="text-lg font-bold">Monthly Spending Analytics</h2>
           <p className="mt-1 text-sm pm-muted">
             Your monthly spending from paid orders
           </p>
@@ -378,16 +381,8 @@ export default function BuyerDashboard() {
                     x2="0"
                     y2="1"
                   >
-                    <stop
-                      offset="5%"
-                      stopColor="#8B5CF6"
-                      stopOpacity={0.35}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor="#8B5CF6"
-                      stopOpacity={0}
-                    />
+                    <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0} />
                   </linearGradient>
                 </defs>
 
@@ -396,22 +391,18 @@ export default function BuyerDashboard() {
                   vertical={false}
                   stroke="var(--border)"
                 />
-
                 <XAxis
                   dataKey="month"
                   tick={{ fontSize: 12 }}
                   stroke="var(--muted-foreground)"
                 />
-
                 <YAxis
                   tick={{ fontSize: 12 }}
                   stroke="var(--muted-foreground)"
                 />
-
                 <Tooltip
                   formatter={(value) => formatMoney(Number(value))}
                 />
-
                 <Area
                   type="monotone"
                   dataKey="spending"
@@ -426,14 +417,10 @@ export default function BuyerDashboard() {
         )}
       </section>
 
-      {/* Category Spending and Order Status */}
       <div className="grid gap-5 xl:grid-cols-2">
-        {/* Category Spending */}
         <section className="pm-card rounded-2xl p-5">
           <div className="mb-5">
-            <h2 className="text-lg font-bold">
-              Category-wise Spending
-            </h2>
+            <h2 className="text-lg font-bold">Category-wise Spending</h2>
             <p className="mt-1 text-sm pm-muted">
               Where you spend your money
             </p>
@@ -456,23 +443,19 @@ export default function BuyerDashboard() {
                     horizontal={false}
                     stroke="var(--border)"
                   />
-
                   <XAxis type="number" />
-
                   <YAxis
                     type="category"
                     dataKey="category"
                     width={100}
                     tick={{ fontSize: 11 }}
                   />
-
                   <Tooltip
                     formatter={(value) => [
                       formatMoney(Number(value)),
                       "Spending",
                     ]}
                   />
-
                   <Bar
                     dataKey="spending"
                     name="Spending"
@@ -485,12 +468,9 @@ export default function BuyerDashboard() {
           )}
         </section>
 
-        {/* Order Status */}
         <section className="pm-card rounded-2xl p-5">
           <div className="mb-5">
-            <h2 className="text-lg font-bold">
-              Order Status Overview
-            </h2>
+            <h2 className="text-lg font-bold">Order Status Overview</h2>
             <p className="mt-1 text-sm pm-muted">
               Your order status distribution
             </p>
@@ -517,16 +497,11 @@ export default function BuyerDashboard() {
                     >
                       {orderStatuses.map((item, index) => (
                         <Cell
-                          key={item.name}
-                          fill={
-                            STATUS_COLORS[
-                              index % STATUS_COLORS.length
-                            ]
-                          }
+                          key={`${item.name}-${index}`}
+                          fill={STATUS_COLORS[index % STATUS_COLORS.length]}
                         />
                       ))}
                     </Pie>
-
                     <Tooltip />
                   </PieChart>
                 </ResponsiveContainer>
@@ -535,16 +510,14 @@ export default function BuyerDashboard() {
               <div className="flex flex-wrap justify-center gap-3">
                 {orderStatuses.map((item, index) => (
                   <div
-                    key={item.name}
+                    key={`${item.name}-${index}`}
                     className="flex items-center gap-2 text-xs"
                   >
                     <span
                       className="h-3 w-3 rounded-full"
                       style={{
                         backgroundColor:
-                          STATUS_COLORS[
-                            index % STATUS_COLORS.length
-                          ],
+                          STATUS_COLORS[index % STATUS_COLORS.length],
                       }}
                     />
                     <span>
@@ -558,7 +531,6 @@ export default function BuyerDashboard() {
         </section>
       </div>
 
-      {/* Refresh */}
       <div className="flex justify-end">
         <button
           onClick={fetchDashboardData}
