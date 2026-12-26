@@ -53,8 +53,14 @@ function ExploreContent() {
 
   const query = searchParams.get("q") || "";
   const category = searchParams.get("category") || "";
+  const minPrice = searchParams.get("minPrice") || "";
+  const maxPrice = searchParams.get("maxPrice") || "";
+  const rating = searchParams.get("rating") || "";
+  const fileType = searchParams.get("fileType") || "";
+  const sort = searchParams.get("sort") || "recent";
 
   const requestedPage = Number(searchParams.get("page") || "1");
+
   const currentPage =
     Number.isInteger(requestedPage) && requestedPage > 0
       ? requestedPage
@@ -114,7 +120,12 @@ function ExploreContent() {
 
         if (query) params.set("q", query);
         if (category) params.set("category", category);
+        if (minPrice) params.set("minPrice", minPrice);
+        if (maxPrice) params.set("maxPrice", maxPrice);
+        if (rating) params.set("rating", rating);
+        if (fileType) params.set("fileType", fileType);
 
+        params.set("sort", sort);
         params.set("page", String(currentPage));
         params.set("limit", String(PRODUCTS_PER_PAGE));
 
@@ -125,7 +136,7 @@ function ExploreContent() {
 
         const result = await response.json();
 
-        if (!response.ok) {
+        if (!response.ok || !result.success) {
           throw new Error(
             result.message || "Failed to load products."
           );
@@ -156,50 +167,70 @@ function ExploreContent() {
     return () => {
       active = false;
     };
-  }, [query, category, currentPage]);
+  }, [
+    query,
+    category,
+    minPrice,
+    maxPrice,
+    rating,
+    fileType,
+    sort,
+    currentPage,
+  ]);
 
-  function handleSearch(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function updateFilters(
+    updates: Record<string, string>,
+    resetPage = true
+  ) {
+    const params = new URLSearchParams(searchParams.toString());
 
-    const params = new URLSearchParams();
-    const search = searchInput.trim();
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value) {
+        params.set(key, value);
+      } else {
+        params.delete(key);
+      }
+    });
 
-    if (search) params.set("q", search);
-    if (category) params.set("category", category);
-
-    params.set("page", "1");
+    if (resetPage) {
+      params.set("page", "1");
+    }
 
     router.push(`/explore?${params.toString()}`);
   }
 
+  function handleSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    updateFilters({
+      q: searchInput.trim(),
+    });
+  }
+
   function handleCategoryChange(value: string) {
-    const params = new URLSearchParams();
-
-    if (query) params.set("q", query);
-    if (value) params.set("category", value);
-
-    params.set("page", "1");
-
-    router.push(`/explore?${params.toString()}`);
+    updateFilters({ category: value });
   }
 
   function handlePageChange(page: number) {
     if (page < 1 || page > totalPages) return;
 
-    const params = new URLSearchParams();
-
-    if (query) params.set("q", query);
-    if (category) params.set("category", category);
-
-    params.set("page", String(page));
-
-    router.push(`/explore?${params.toString()}`);
+    updateFilters({ page: String(page) }, false);
   }
 
   function clearFilters() {
     setSearchInput("");
     router.push("/explore");
   }
+
+  const hasActiveFilters = Boolean(
+    query ||
+      category ||
+      minPrice ||
+      maxPrice ||
+      rating ||
+      fileType ||
+      sort !== "recent"
+  );
 
   return (
     <>
@@ -237,48 +268,206 @@ function ExploreContent() {
           </button>
         </form>
 
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-2 text-sm font-semibold">
+        <div className="pm-card mt-6 p-5">
+          <div className="mb-5 flex items-center gap-2 text-sm font-semibold">
             <SlidersHorizontal size={18} className="text-blue-500" />
-            Filter by Category
+            Filter & Sort Products
           </div>
 
-          <select
-            value={category}
-            onChange={(event) =>
-              handleCategoryChange(event.target.value)
-            }
-            disabled={categoriesLoading}
-            className="w-full max-w-xs rounded-xl border bg-transparent px-4 py-3 text-sm outline-none transition focus:border-blue-500 disabled:opacity-60"
-            style={{
-              borderColor: "var(--border)",
-              color: "var(--foreground)",
-            }}
-          >
-            <option value="" className="text-black">
-              {categoriesLoading
-                ? "Loading categories..."
-                : "All Categories"}
-            </option>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div>
+              <label className="mb-2 block text-sm font-medium">
+                Category
+              </label>
 
-            {categories.map((item) => (
-              <option
-                key={item._id}
-                value={item.name}
-                className="text-black"
+              <select
+                value={category}
+                onChange={(event) =>
+                  handleCategoryChange(event.target.value)
+                }
+                disabled={categoriesLoading}
+                className="w-full rounded-xl border bg-transparent px-4 py-3 text-sm outline-none focus:border-blue-500 disabled:opacity-60"
+                style={{
+                  borderColor: "var(--border)",
+                  color: "var(--foreground)",
+                }}
               >
-                {item.name}
-              </option>
-            ))}
-          </select>
+                <option value="" className="text-black">
+                  {categoriesLoading
+                    ? "Loading categories..."
+                    : "All Categories"}
+                </option>
 
-          {(query || category) && (
+                {categories.map((item) => (
+                  <option
+                    key={item._id}
+                    value={item.name}
+                    className="text-black"
+                  >
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium">
+                Minimum Price
+              </label>
+
+              <input
+                type="number"
+                min="0"
+                value={minPrice}
+                onChange={(event) =>
+                  updateFilters({ minPrice: event.target.value })
+                }
+                placeholder="Minimum price"
+                className="w-full rounded-xl border bg-transparent px-4 py-3 text-sm outline-none focus:border-blue-500"
+                style={{ borderColor: "var(--border)" }}
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium">
+                Maximum Price
+              </label>
+
+              <input
+                type="number"
+                min="0"
+                value={maxPrice}
+                onChange={(event) =>
+                  updateFilters({ maxPrice: event.target.value })
+                }
+                placeholder="Maximum price"
+                className="w-full rounded-xl border bg-transparent px-4 py-3 text-sm outline-none focus:border-blue-500"
+                style={{ borderColor: "var(--border)" }}
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium">
+                Minimum Rating
+              </label>
+
+              <select
+                value={rating}
+                onChange={(event) =>
+                  updateFilters({ rating: event.target.value })
+                }
+                className="w-full rounded-xl border bg-transparent px-4 py-3 text-sm outline-none focus:border-blue-500"
+                style={{
+                  borderColor: "var(--border)",
+                  color: "var(--foreground)",
+                }}
+              >
+                <option value="" className="text-black">
+                  All Ratings
+                </option>
+                <option value="4" className="text-black">
+                  4 Stars & Above
+                </option>
+                <option value="3" className="text-black">
+                  3 Stars & Above
+                </option>
+                <option value="2" className="text-black">
+                  2 Stars & Above
+                </option>
+                <option value="1" className="text-black">
+                  1 Star & Above
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium">
+                File Type
+              </label>
+
+              <select
+                value={fileType}
+                onChange={(event) =>
+                  updateFilters({ fileType: event.target.value })
+                }
+                className="w-full rounded-xl border bg-transparent px-4 py-3 text-sm outline-none focus:border-blue-500"
+                style={{
+                  borderColor: "var(--border)",
+                  color: "var(--foreground)",
+                }}
+              >
+                <option value="" className="text-black">
+                  All File Types
+                </option>
+                <option value="pdf" className="text-black">
+                  PDF
+                </option>
+                <option value="zip" className="text-black">
+                  ZIP
+                </option>
+                <option value="psd" className="text-black">
+                  PSD
+                </option>
+                <option value="ai" className="text-black">
+                  AI
+                </option>
+                <option value="fig" className="text-black">
+                  FIG
+                </option>
+                <option value="png" className="text-black">
+                  PNG
+                </option>
+                <option value="jpg" className="text-black">
+                  JPG
+                </option>
+                <option value="mp3" className="text-black">
+                  MP3
+                </option>
+                <option value="mp4" className="text-black">
+                  MP4
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium">
+                Sort Products
+              </label>
+
+              <select
+                value={sort}
+                onChange={(event) =>
+                  updateFilters({ sort: event.target.value })
+                }
+                className="w-full rounded-xl border bg-transparent px-4 py-3 text-sm outline-none focus:border-blue-500"
+                style={{
+                  borderColor: "var(--border)",
+                  color: "var(--foreground)",
+                }}
+              >
+                <option value="recent" className="text-black">
+                  Recently Added
+                </option>
+                <option value="price-low" className="text-black">
+                  Price: Low to High
+                </option>
+                <option value="price-high" className="text-black">
+                  Price: High to Low
+                </option>
+                <option value="popular" className="text-black">
+                  Best Selling
+                </option>
+              </select>
+            </div>
+          </div>
+
+          {hasActiveFilters && (
             <button
               type="button"
               onClick={clearFilters}
-              className="text-sm font-semibold text-blue-500 hover:underline"
+              className="mt-5 text-sm font-semibold text-blue-500 hover:underline"
             >
-              Clear Filters
+              Clear All Filters
             </button>
           )}
         </div>
@@ -337,27 +526,16 @@ function ExploreContent() {
             </h3>
 
             <p className="mt-2 pm-muted">
-              {query || category
-                ? "Try changing your search or category filter."
-                : "No approved products are available right now."}
+              Try changing your search or filter options.
             </p>
 
-            {(query || category) && (
+            {hasActiveFilters && (
               <button
                 onClick={clearFilters}
                 className="pm-button mt-6"
               >
                 Clear Filters
               </button>
-            )}
-
-            {!query && !category && (
-              <Link
-                href="/dashboard"
-                className="pm-button mt-6 inline-flex"
-              >
-                Go to Dashboard
-              </Link>
             )}
           </div>
         ) : (
