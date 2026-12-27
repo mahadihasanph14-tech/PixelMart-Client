@@ -28,8 +28,7 @@ export const auth = betterAuth({
     client.db(process.env.MONGODB_DB_NAME || "pixelmart")
   ),
 
-  baseURL:
-    process.env.BETTER_AUTH_URL || "http://localhost:3000",
+  baseURL: "https://pixelmartservice.netlify.app",
 
   trustedOrigins: [
     "https://pixelmartservice.netlify.app",
