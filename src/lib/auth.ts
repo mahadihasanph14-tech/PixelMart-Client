@@ -10,17 +10,18 @@ if (!uri) {
 }
 
 declare global {
+  // MongoDB Client Cache
   // eslint-disable-next-line no-var
   var pixelMartMongoClient: MongoClient | undefined;
 }
 
 const client =
   globalThis.pixelMartMongoClient ??
-  new MongoClient(uri, { maxPoolSize: 10 });
+  new MongoClient(uri, {
+    maxPoolSize: 10,
+  });
 
-if (process.env.NODE_ENV !== "production") {
-  globalThis.pixelMartMongoClient = client;
-}
+globalThis.pixelMartMongoClient = client;
 
 export const auth = betterAuth({
   database: mongodbAdapter(
