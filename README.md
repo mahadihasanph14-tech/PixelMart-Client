@@ -192,16 +192,6 @@ The frontend communicates with the backend to initiate checkout sessions and han
 | Seller | Manage digital products, orders, earnings, and analytics |
 | Admin | Manage users, sellers, products, categories, and platform analytics |
 
-## 📸 Screenshots
-
-Add project screenshots here after completing the final UI review.
-
-- Home Page: ADD_HOMEPAGE_SCREENSHOT
-- Product Exploration: ADD_EXPLORE_SCREENSHOT
-- Product Details: ADD_PRODUCT_DETAILS_SCREENSHOT
-- Buyer Dashboard: ADD_BUYER_DASHBOARD_SCREENSHOT
-- Seller Dashboard: ADD_SELLER_DASHBOARD_SCREENSHOT
-- Admin Dashboard: ADD_ADMIN_DASHBOARD_SCREENSHOT
 
 ## 🔮 Future Improvements
 
